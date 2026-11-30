@@ -283,7 +283,7 @@
     el.innerHTML = legend + html;
   }
   function dayLabel(d) {
-    return { Thu: "Thursday — opener", Fri: "Friday", Sat: "Saturday", Sun: "Sunday — placements & finals" }[d] || d;
+    return { Thu: "Thursday: opener", Fri: "Friday", Sat: "Saturday", Sun: "Sunday: placements & finals" }[d] || d;
   }
 
   /* ---------- watch ---------- */
@@ -339,7 +339,7 @@
   function renderTeamDetail(el) {
     var t = byId[getParam("id")];
     if (!t) { el.innerHTML = '<div class="card">Team not found. <a href="teams.html">Back to teams</a></div>'; return; }
-    document.title = t.name + " — CalCup 2027";
+    document.title = t.name + " | CalCup 2027";
     var r = teamRecord(t.id);
     var ros = (D.rosters && D.rosters[t.id]) || [];
     var _pl = ros.filter(function (p) { return !p.official; });
@@ -454,7 +454,7 @@
       : '<div class="sponsor ph">Your logo here</div><div class="sponsor ph">Your logo here</div><div class="sponsor ph">Your logo here</div>';
     el.innerHTML =
       '<section><div class="card" style="border-color:var(--orange);background:var(--orange-tint)">' +
-      '<h3 style="margin-top:0">Become a CalCup sponsor — ' + (s.ask || '') + '</h3>' +
+      '<h3 style="margin-top:0">Become a CalCup sponsor: ' + (s.ask || '') + '</h3>' +
       '<p style="margin:0 0 6px">' + (s.intro || '') + '</p>' +
       '<a class="btn btn-pri" href="mailto:' + (s.contact || 'calcup@calheat.com') + '?subject=CalCup%202027%20sponsorship"><i class="ti ti-mail"></i> Sponsor CalCup</a></div></section>' +
       '<section><div class="sec-head"><h2>What sponsors receive</h2></div><div class="card"><ul class="rules" style="margin:0;padding-left:18px">' +
@@ -571,7 +571,7 @@
         '</div>';
     }).join("");
     var prot = (p.protocols || []).map(function (x) {
-      if (/^Supplies\b/i.test(x)) x = "We provide the medical supplies on site — ice, tape, gel, Biofreeze and more.";
+      if (/^Supplies\b/i.test(x)) x = "We provide the medical supplies on site: ice, tape, gel, Biofreeze and more.";
       return '<li>' + x + '</li>';
     }).join("");
     el.innerHTML =

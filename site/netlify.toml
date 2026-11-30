@@ -8,3 +8,8 @@
   for = "/*"
   [headers.values]
     Cache-Control = "public, max-age=0, must-revalidate"
+    # Nov 29, 2026 (end to end test): basic protections every page should send. Framing stays allowed (no
+    # X-Frame-Options) in case a club site embeds the live pages.
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
