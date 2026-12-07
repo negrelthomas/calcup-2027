@@ -594,6 +594,17 @@
      Kept here, not in data.js: data.js is regenerated from the Master File. Newest item first. */
   var NEWS = [
     {
+      date: "December 2026",
+      tag: "Registration",
+      title: "Army West Point joins the men's tournament",
+      img: "assets/photos/news-west-point-2026-12.jpg",
+      alt: "Army West Point Team Handball crest in front of the Golden Gate Bridge",
+      body: [
+        "The Army West Point men's team has registered for CalCup XX, which takes place from January 29 to 31, 2027, at Centerville Middle School in Fremont. The West Point women's team was already entered, so the Academy will compete in both tournaments.",
+        "The men's field now counts five teams: Army West Point, San Diego Team Handball Club, Seattle Handball Club and the two host teams, San Francisco CalHeat and CalHeat U21. Entries remain open in both divisions, and the current field is on the <a href=\"registered.html\">registered teams</a> page."
+      ]
+    },
+    {
       date: "November 2026",
       tag: "Registration",
       title: "Seattle Handball Club joins the men's tournament",
