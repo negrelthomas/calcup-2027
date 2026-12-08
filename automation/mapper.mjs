@@ -186,12 +186,13 @@ const REG_DISPLAY = {
   "SF Calheat U21":"San Francisco CalHeat U21",
   "San Diego M":"San Diego Team Handball Club", "San Diego W":"San Diego Team Handball Club",
   "West Point - Army M":"Army West Point", "West Point - Army W":"Army West Point",
-  "Massif SLC M":"Massif SLC", "Seattle HC":"Seattle Handball Club"
+  "Massif SLC M":"Massif SLC", "Seattle HC":"Seattle Handball Club",
+  "LATHC":"Los Angeles Team Handball Club", "LATHC W":"Los Angeles Team Handball Club"
 };
 const REG_LOGO = {
   "San Francisco CalHeat":"ch-orange", "SF Calheat U21":"ch-blue", "San Francisco CalHeat W":"ch-w",
   "San Diego M":"sd-m", "San Diego W":"sd-w", "West Point - Army M":"army-m", "West Point - Army W":"army-w",
-  "Boston Team Handball":"boston", "Denver Wolves":"denver", "LATHC":"lathc",
+  "Boston Team Handball":"boston", "Denver Wolves":"denver", "LATHC":"lathc", "LATHC W":"lathc",
   "Massif SLC M":"massif", "Massif SLC":"massif", "NYC M":"nyc", "NYC":"nyc", "Seattle HC":"seattle"
 };
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");

@@ -596,12 +596,23 @@
     {
       date: "December 2026",
       tag: "Registration",
+      title: "Los Angeles Team Handball Club joins the men's tournament",
+      img: "assets/photos/news-lathc-2026-12.jpg",
+      alt: "Los Angeles Handball Club crest in front of the Golden Gate Bridge",
+      body: [
+        "Los Angeles Team Handball Club has registered for the men's tournament at CalCup XX, which takes place from January 29 to 31, 2027, at Centerville Middle School in Fremont. The men's field now counts six teams: Army West Point, Los Angeles, San Diego Team Handball Club, Seattle Handball Club and the two host teams, San Francisco CalHeat and CalHeat U21.",
+        "Ten of the twelve places in the tournament are now taken. Clubs that would like one of the last two can write to <a href=\"mailto:calcup@calheat.com\">calcup@calheat.com</a>, and the current field is on the <a href=\"registered.html\">registered teams</a> page."
+      ]
+    },
+    {
+      date: "December 2026",
+      tag: "Registration",
       title: "Army West Point joins the men's tournament",
       img: "assets/photos/news-west-point-2026-12.jpg",
       alt: "Army West Point Team Handball crest in front of the Golden Gate Bridge",
       body: [
         "The Army West Point men's team has registered for CalCup XX, which takes place from January 29 to 31, 2027, at Centerville Middle School in Fremont. The West Point women's team was already entered, so the Academy will compete in both tournaments.",
-        "The men's field now counts five teams: Army West Point, San Diego Team Handball Club, Seattle Handball Club and the two host teams, San Francisco CalHeat and CalHeat U21. Entries remain open in both divisions, and the current field is on the <a href=\"registered.html\">registered teams</a> page."
+        "The men's field now counts five teams: Army West Point, San Diego Team Handball Club, Seattle Handball Club and the two host teams, San Francisco CalHeat and CalHeat U21. The current field is on the <a href=\"registered.html\">registered teams</a> page."
       ]
     },
     {
