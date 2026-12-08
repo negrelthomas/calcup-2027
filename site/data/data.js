@@ -2468,6 +2468,16 @@ window.CALCUP = {
   "registration": {
     "M": [
       {
+        "name": "Army West Point",
+        "logo": "army-m",
+        "host": false
+      },
+      {
+        "name": "Los Angeles Team Handball Club",
+        "logo": "lathc",
+        "host": false
+      },
+      {
         "name": "San Diego Team Handball Club",
         "logo": "sd-m",
         "host": false
