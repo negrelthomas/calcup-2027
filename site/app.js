@@ -761,7 +761,7 @@
     list=list||[];
     var prac=phase==="practice";
     var head='<div class="quiz-lb-h">'+(prac?'Practice leaderboard':'Weekend leaderboard')+' <span class="lb-live">live</span></div>'+
-      (prac?'<div class="muted" style="font-size:12px;text-align:center;margin:-4px 0 8px">Practice only. It does not count for the prize.</div>':'');
+      (prac?'<div class="muted" style="font-size:12px;text-align:center;margin:-4px 0 8px">Practice only. These scores do not count for the prize and the leaderboard resets at the first game of the tournament.</div>':'');
     if(!list.length) return head+'<div class="muted" style="font-size:13px;text-align:center">No scores yet. Be the first on the board.</div>';
     return head+'<table class="lb"><thead><tr><th>#</th><th style="text-align:left">Player</th><th>Score</th><th>Time</th></tr></thead><tbody>'+
       list.map(function(r){ return '<tr'+(meName&&r.name===meName?' class="me"':'')+'><td>'+r.rank+'</td><td class="lb-name">'+qEsc(r.name)+'</td><td>'+r.score+'/'+r.total+'</td><td>'+qMs(r.ms)+'</td></tr>'; }).join("")+'</tbody></table>'+
@@ -800,7 +800,7 @@
         var r=el.querySelector("#qrules"); if(r)r.innerHTML=qRules(info.closesAt,info.opensAt);
         var c=el.querySelector("#qclosed");
         if(c&&info.closed)c.innerHTML='<div class="callout" style="margin:0 0 12px">The leaderboard is <b>closed</b>. You can still play for fun.</div>';
-        else if(c&&info.phase==="practice")c.innerHTML='<div class="callout" style="margin:0 0 12px">Practice is open. The prize leaderboard starts empty at the first game of the tournament'+(info.opensAt?', '+qWhen(info.opensAt):'')+'.</div>';
+        else if(c&&info.phase==="practice")c.innerHTML='<div class="callout" style="margin:0 0 12px"><b>Practice mode.</b> Scores posted now are for practice only and do not count for the prize. The leaderboard resets at the first game of the tournament'+(info.opensAt?', '+qWhen(info.opensAt):'')+', and the prize leaderboard starts empty.</div>';
       });
       if(qTok()) qCall("me",null,function(e,j){ if(e){ if(e.error==="signed_out")qTok(null); me=null; } else me=j; who(); });
       else who();
