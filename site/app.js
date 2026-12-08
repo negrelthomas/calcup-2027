@@ -748,6 +748,20 @@
   var QUIZ_PRIZE='<b>Dylan Nahi&rsquo;s France national team jersey</b>'; // one place to change the prize wording
   function qEsc(x){ return String(x==null?"":x).replace(/[<>&"]/g,function(c){return {'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c];}); }
   function qMs(ms){ if(ms==null||isNaN(ms))return "&mdash;"; var s=ms/1000,m=Math.floor(s/60),sec=Math.floor(s%60),t=Math.floor((s*10)%10); return m+":"+("0"+sec).slice(-2)+"."+t; }
+  // Sign in in progress (email, so a phone that reloads the page while the player reads the code email
+  // comes back to the code form) and the best round played without signing in (added to the board on joining).
+  function qKeep(key,maxMs,v){ try{ if(v===undefined){ var x=JSON.parse(localStorage.getItem(key)||"null"); return x&&Date.now()-x.at<maxMs?x:null; } if(v===null) localStorage.removeItem(key); else localStorage.setItem(key,JSON.stringify(v)); }catch(e){} return null; }
+  function qPend(v){ return qKeep("calcup_quiz_pending",30*60000,v); }
+  function qClaim(v){ return qKeep("calcup_quiz_claim",170*60000,v); }
+  // Google refuses sign in from the browsers built into social apps (Instagram, Facebook, TikTok, LinkedIn...),
+  // so the button is not shown there and the email code stays the way in.
+  function qInApp(){ return /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|LinkedInApp|Snapchat|Line\/|; wv\)/i.test(navigator.userAgent||""); }
+  function qGoogleBtn(box,clientId,cb){
+    function go(){ try{ window.google.accounts.id.initialize({client_id:clientId,callback:function(r){ if(r&&r.credential)cb(r.credential); },ux_mode:"popup"});
+      window.google.accounts.id.renderButton(box,{theme:"outline",size:"large",text:"continue_with",shape:"pill",width:260}); box.style.display=""; var o=box.nextSibling; if(o)o.style.display=""; }catch(e){} }
+    if(window.google&&window.google.accounts&&window.google.accounts.id) return go();
+    var sc=document.createElement("script"); sc.src="https://accounts.google.com/gsi/client"; sc.async=true; sc.onload=go; document.head.appendChild(sc);
+  }
   function qTok(v){ try{ if(v===undefined) return localStorage.getItem(QTOK)||""; if(v) localStorage.setItem(QTOK,v); else localStorage.removeItem(QTOK); }catch(e){} return v||""; }
   function qCall(op,body,cb){
     var h={"Accept":"application/json"}, t=qTok(); if(t)h.Authorization="Bearer "+t;
@@ -770,7 +784,8 @@
   function qRules(closesAt,opensAt){
     return '<details class="quiz-rules"><summary>Leaderboard rules</summary><ul>'+
       '<li>Until the first game of the tournament'+(opensAt?', '+qWhen(opensAt):'')+', scores go on a practice leaderboard that does not count for the prize. The prize leaderboard starts empty at that time.</li>'+
-      '<li>Anyone can play. To appear on the leaderboard, verify your email with a 6 digit code and choose a nickname.</li>'+
+      '<li>Anyone can play. To appear on the leaderboard, verify your email with a 6 digit code, or continue with Google where the button is shown, and choose a nickname. Only your email address is used. The code is valid for 30 minutes. A round played without signing in can be added when you join from the same phone or computer, within 3 hours.</li>'+
+      '<li>No code email? Check your spam folder for a message from calcup@calheat.com or send the code again. You can also write to calcup@calheat.com, and during the tournament the organizers at the concession stand can give you a code.</li>'+
       '<li>Certified referees, in the USA or any other country, can play but cannot appear on the leaderboard or win the prize. The organizers confirm the winner is not a certified referee before awarding it.</li>'+
       '<li>Play as often as you like. Your best round counts. Ties go to the fastest total time.</li>'+
       '<li>Prize: '+QUIZ_PRIZE+' for the top of the board when it closes'+(closesAt?', '+qWhen(closesAt):'')+'.</li>'+
@@ -784,7 +799,7 @@
     qCall("board",null,function(e,j){ el.innerHTML='<div class="quiz-lb-wrap">'+(e?'<div class="muted" style="font-size:13px;text-align:center">The leaderboard is not available right now.</div>':qBoard(j.board,null,j.phase))+'</div>'; });
   }
   function renderRefQuiz(el){
-    var me=null, info={}, round=null, q=null, score=0, timer=null, left=0, answered=false, ROUND=(D.refQuiz&&D.refQuiz.round)||15;
+    var me=null, info={}, round=null, q=null, score=0, timer=null, left=0, answered=false, openSign=false, flash="", ROUND=(D.refQuiz&&D.refQuiz.round)||15;
     function intro(){
       el.innerHTML='<div class="quiz quiz-intro"><div class="quiz-badge"><i class="ti ti-flag"></i></div>'+
         '<h2 style="margin:10px 0 4px">You think you can ref?</h2>'+
@@ -810,44 +825,90 @@
       if(me){
         var line='Playing as <b>'+qEsc(me.name)+'</b>'+(me.removed?' &middot; not on the leaderboard (contact calcup@calheat.com)':me.best?' &middot; '+(me.phase==="practice"?'practice best ':'best ')+me.best.score+'/'+me.best.total+(me.rank?' &middot; rank '+me.rank:''):'');
         var pass=(me.passed&&me.passed.length)?'<div class="callout" style="margin:8px auto 0;max-width:460px">Since your last game, '+qEsc(me.passed.slice(0,3).join(", "))+(me.passed.length>3?' and '+(me.passed.length-3)+' more':'')+' passed you.'+(me.rank?' You are now '+qOrd(me.rank)+'.':'')+'</div>':'';
-        w.innerHTML='<p style="margin:0 0 4px">'+line+'</p>'+pass+'<div style="margin:14px 0"><button class="btn btn-pri btn-lg" id="qstart">'+(me.best?'Play again':'Start the test')+'</button></div><p class="muted" style="font-size:12px;margin:0"><a href="#" id="qout">Sign out</a></p>';
+        var fl=flash?'<div class="callout" style="margin:0 auto 8px;max-width:460px">'+flash+'</div>':''; flash="";
+        w.innerHTML=fl+'<p style="margin:0 0 4px">'+line+'</p>'+pass+'<div style="margin:14px 0"><button class="btn btn-pri btn-lg" id="qstart">'+(me.best?'Play again':'Start the test')+'</button></div><p class="muted" style="font-size:12px;margin:0"><a href="#" id="qout">Sign out</a></p>';
         w.querySelector("#qstart").addEventListener("click",start);
         w.querySelector("#qout").addEventListener("click",function(ev){ ev.preventDefault(); qCall("logout",{},function(){}); qTok(null); me=null; who(); });
       } else {
         w.innerHTML='<div class="btn-row"><button class="btn btn-pri btn-lg" id="qjoin">Join the leaderboard</button><button class="btn btn-ghost btn-lg" id="qguest">Play without signing in</button></div>'+
           '<p class="muted" style="font-size:12px;margin:-6px 0 0">Without signing in, your score is not saved.</p><div id="qsign"></div>';
         w.querySelector("#qguest").addEventListener("click",start);
-        w.querySelector("#qjoin").addEventListener("click",function(){ this.parentNode.style.display="none"; this.parentNode.nextSibling.style.display="none"; signStep1(); });
+        var hide=function(){ var j=w.querySelector("#qjoin"); j.parentNode.style.display="none"; j.parentNode.nextSibling.style.display="none"; };
+        w.querySelector("#qjoin").addEventListener("click",function(){ hide(); signStep1(); });
+        var pend=qPend();
+        if(pend){ hide(); signStep2(pend.email,null,'Enter the 6 digit code sent to <b>'+qEsc(pend.email)+'</b>.'); }
+        else if(openSign){ hide(); signStep1(); }
+        openSign=false;
       }
     }
+    function claimNote(){ var c=qClaim(); return c?'<p class="muted" style="margin:0;font-size:13px">Your round of <b>'+c.score+'/'+c.total+'</b> will be added to the leaderboard when you join.</p>':''; }
     function signStep1(){
       var s=el.querySelector("#qsign");
-      s.innerHTML='<div class="quiz-sign"><label>Your email<input id="qemail" class="quiz-name" type="email" autocomplete="email" placeholder="you@example.com"></label>'+
+      s.innerHTML='<div class="quiz-sign">'+claimNote()+'<div id="qgoogle" style="display:none;min-height:44px"></div><p class="muted" style="display:none;font-size:12px;margin:0">or get a code by email</p><label>Your email<input id="qemail" class="quiz-name" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com"></label>'+
         '<button class="btn btn-pri" id="qsend">Email me a code</button><a href="#" id="qcancel" style="font-size:13px">Play without signing in instead</a><div class="quiz-err" id="qerr"></div></div>';
       var inp=s.querySelector("#qemail");
+      (function tryG(n){ var box=s.querySelector("#qgoogle"); if(!box||qInApp())return; if(info.google) qGoogleBtn(box,info.google,function(c){ gJoin(c,null); }); else if(n&&info.google===undefined) setTimeout(function(){ tryG(n-1); },700); })(4);
       s.querySelector("#qcancel").addEventListener("click",function(ev){ ev.preventDefault(); start(); });
       function send(){ var em=(inp.value||"").trim(); var b=s.querySelector("#qsend"); b.disabled=true;
-        qCall("code",{email:em},function(e,j){ b.disabled=false; if(e){ s.querySelector("#qerr").textContent=e.message||"Something went wrong."; return; } signStep2(em,j&&j.devCode); }); }
+        qCall("code",{email:em},function(e,j){ b.disabled=false;
+          if(e&&e.error!=="email_failed"&&e.error!=="too_soon"){ s.querySelector("#qerr").textContent=e.message||"Something went wrong."; return; }
+          qPend({email:em,at:Date.now()});
+          signStep2(em,j&&j.devCode,e&&e.error==="email_failed"?'The code could not be emailed to <b>'+qEsc(em)+'</b> right now.':e?'A code was sent to <b>'+qEsc(em)+'</b> a moment ago.':null); }); }
       s.querySelector("#qsend").addEventListener("click",send);
       inp.addEventListener("keydown",function(ev){ if(ev.key==="Enter")send(); });
     }
-    function signStep2(email,dev){
+    function signStep2(email,dev,notice){
       var s=el.querySelector("#qsign");
-      s.innerHTML='<div class="quiz-sign"><p class="muted" style="margin:0">We sent a 6 digit code to <b>'+qEsc(email)+'</b>. It expires in 10 minutes.'+(dev?' (test code '+dev+')':'')+'</p>'+
+      s.innerHTML='<div class="quiz-sign">'+claimNote()+'<p class="muted" style="margin:0">'+(notice||'We sent a 6 digit code to <b>'+qEsc(email)+'</b>.')+' A code is valid for 30 minutes.'+(dev?' (test code '+dev+')':'')+'</p>'+
+        '<p class="muted" style="font-size:12px;margin:0">No email after a minute? Check your spam folder for a message from calcup@calheat.com, or <a href="#" id="qresend">send the code again</a>. Wrong address? <a href="#" id="qback">Change email</a>. During the tournament you can also get a code at the concession stand.</p>'+
+        '<div class="muted" id="qsent" style="font-size:12px" aria-live="polite"></div>'+
         '<label>Code<input id="qcode" class="quiz-name" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456"></label>'+
         '<label>Nickname on the leaderboard<input id="qnick" class="quiz-name" maxlength="18" autocomplete="nickname" spellcheck="false" placeholder="Your nickname"></label><p class="muted" style="font-size:12px;margin:-4px 0 4px">Family friendly, shown publicly. See the leaderboard rules below.</p>'+
         '<label class="quiz-check"><input type="checkbox" id="qnotref" onchange="var e=document.getElementById(\'qerr\');if(e)e.textContent=\'\'"> I am not a certified referee in the USA or any other country.</label>'+
         '<label class="quiz-check"><input type="checkbox" id="qnews"> Send me CalCup and CalHeat news (optional).</label>'+
-        '<button class="btn btn-pri" id="qverify">Confirm and join</button> <a href="#" id="qback" style="font-size:13px">Use another email</a><div class="quiz-err" id="qerr"></div></div>';
-      s.querySelector("#qback").addEventListener("click",function(ev){ ev.preventDefault(); signStep1(); });
+        '<button class="btn btn-pri" id="qverify">Confirm and join</button><div class="quiz-err" id="qerr"></div></div>';
+      s.querySelector("#qback").addEventListener("click",function(ev){ ev.preventDefault(); qPend(null); signStep1(); });
+      s.querySelector("#qresend").addEventListener("click",function(ev){ ev.preventDefault(); var m=s.querySelector("#qsent"); m.textContent="Sending...";
+        qCall("code",{email:email},function(e){ m.textContent=e?(e.message||"The code could not be sent."):"A new code was sent. Use the most recent one."; if(!e||e.error==="email_failed"||e.error==="too_soon") qPend({email:email,at:Date.now()}); }); });
       s.querySelector("#qverify").addEventListener("click",function(){
         var b=this, er=s.querySelector("#qerr"); er.textContent="";
         if(!s.querySelector("#qnotref").checked){ er.textContent="Certified referees can play without signing in, but cannot join the leaderboard."; return; }
         b.disabled=true;
-        qCall("verify",{email:email,code:s.querySelector("#qcode").value,name:s.querySelector("#qnick").value,notReferee:true,news:s.querySelector("#qnews").checked},function(e,j){
+        var c=qClaim();
+        qCall("verify",{email:email,code:s.querySelector("#qcode").value,name:s.querySelector("#qnick").value,notReferee:true,news:s.querySelector("#qnews").checked,round:c?c.round:undefined},function(e,j){
           b.disabled=false; if(e){ er.textContent=e.message||"Something went wrong."; return; }
-          qTok(j.token); qCall("me",null,function(e2,m){ me=e2?{name:j.name}:m; intro(); });
+          joined(j);
         });
+      });
+    }
+    function joined(j){
+      qPend(null); qClaim(null);
+      if(j.claimed) flash='Your round of <b>'+j.claimed.score+'/'+j.claimed.total+'</b> is on the '+(j.claimed.which==="practice"?'practice ':'')+'leaderboard'+(j.claimed.rank?'. You are <b>'+qOrd(j.claimed.rank)+'</b>.':'.');
+      qTok(j.token); qCall("me",null,function(e2,m){ me=e2?{name:j.name}:m; intro(); });
+    }
+    // Google sign in: the server checks the Google token; a new player then gives a nickname and the declaration.
+    function gJoin(cred,extra){
+      var s=el.querySelector("#qsign"); if(!s)return;
+      var c=qClaim(), body={credential:cred,round:c?c.round:undefined}; if(extra){ body.name=extra.name; body.notReferee=true; body.news=extra.news; }
+      var er=s.querySelector("#qerr"); if(er)er.textContent="";
+      qCall("google",body,function(e,j){
+        if(e){ var x=s.querySelector("#qerr"); if(x)x.textContent=e.message||"Google sign in did not work. Use an email code."; var vb=s.querySelector("#qgverify"); if(vb)vb.disabled=false; return; }
+        if(j.need==="profile"){ gProfile(cred,j); return; }
+        joined(j);
+      });
+    }
+    function gProfile(cred,j){
+      var s=el.querySelector("#qsign");
+      s.innerHTML='<div class="quiz-sign">'+claimNote()+'<p class="muted" style="margin:0">Signed in with Google as <b>'+qEsc(j.email)+'</b>. Only your email address is used.</p>'+
+        '<label>Nickname on the leaderboard<input id="qnick" class="quiz-name" maxlength="18" autocomplete="nickname" spellcheck="false" placeholder="Your nickname" value="'+qEsc(j.name||"")+'"></label><p class="muted" style="font-size:12px;margin:-4px 0 4px">Family friendly, shown publicly. See the leaderboard rules below.</p>'+
+        '<label class="quiz-check"><input type="checkbox" id="qnotref" onchange="var e=document.getElementById(\'qerr\');if(e)e.textContent=\'\'"> I am not a certified referee in the USA or any other country.</label>'+
+        '<label class="quiz-check"><input type="checkbox" id="qnews"> Send me CalCup and CalHeat news (optional).</label>'+
+        '<button class="btn btn-pri" id="qgverify">Confirm and join</button> <a href="#" id="qback" style="font-size:13px">Use an email code instead</a><div class="quiz-err" id="qerr"></div></div>';
+      s.querySelector("#qback").addEventListener("click",function(ev){ ev.preventDefault(); signStep1(); });
+      s.querySelector("#qgverify").addEventListener("click",function(){
+        var er=s.querySelector("#qerr"); er.textContent="";
+        if(!s.querySelector("#qnotref").checked){ er.textContent="Certified referees can play without signing in, but cannot join the leaderboard."; return; }
+        this.disabled=true; gJoin(cred,{name:s.querySelector("#qnick").value,news:s.querySelector("#qnews").checked});
       });
     }
     function start(){
@@ -894,14 +955,18 @@
     function finish(r){
       var f=r.final, x=f.score/f.total, g=x>=0.86?["Certified referee","You could officiate the final."]:x>=0.6?["Table official","Strong rules knowledge."]:x>=0.33?["Rookie","Keep studying the rulebook."]:["Spectator","Best leave the whistle to the pros!"];
       var board=r.which==="practice"?'practice board':'board';
-      var note=r.unranked==="guest"?'You played without signing in, so this score is not on the leaderboard.':r.unranked==="closed"?'The leaderboard is closed. This round was for fun.':
+      var canKeep=r.unranked==="guest"&&!info.closed;
+      if(canKeep){ var old=qClaim(); if(!old||f.score>old.score||(f.score===old.score&&f.ms<old.ms)) qClaim({round:round,score:f.score,total:f.total,ms:f.ms,at:Date.now()}); }
+      var note=r.unranked==="guest"?(canKeep?'You played without signing in. Join the leaderboard now and this score goes on the board.':'You played without signing in, so this score is not on the leaderboard.'):r.unranked==="closed"?'The leaderboard is closed. This round was for fun.':
         r.unranked==="removed"?'Your scores are not on the leaderboard. Contact calcup@calheat.com if you think this is a mistake.':
         (r.improved?'New personal best. You are <b>'+qOrd(r.rank)+'</b> on the '+board+'.':'Your best round ('+r.best.score+'/'+r.best.total+', '+qMs(r.best.ms)+') still counts. You are <b>'+qOrd(r.rank)+'</b> on the '+board+'.');
       el.innerHTML='<div class="quiz quiz-result"><div class="quiz-bigscore"><span class="bs-num">'+f.score+'</span> / '+f.total+'</div><h2 style="margin:8px 0 2px">'+g[0]+'</h2><p class="muted" style="margin:0 0 4px">'+g[1]+' Time: '+qMs(f.ms)+'.</p>'+
         '<p style="margin:6px 0 0">'+note+'</p>'+
         '<div class="quiz-lb-wrap">'+qBoard(r.board,me&&me.name,r.which==="practice"?"practice":"prize")+'</div>'+
-        '<div style="margin-top:14px"><button class="btn btn-pri" id="qretry">Play again</button> <a class="btn btn-ghost" href="referees.html">Meet the real refs</a></div></div>';
+        (canKeep?'<div style="margin-top:12px"><button class="btn btn-pri btn-lg" id="qkeep">Join the leaderboard with this score</button></div>':'')+
+        '<div style="margin-top:14px"><button class="btn '+(canKeep?'btn-ghost':'btn-pri')+'" id="qretry">Play again</button> <a class="btn btn-ghost" href="referees.html">Meet the real refs</a></div></div>';
       el.querySelector("#qretry").addEventListener("click",function(){ if(me) qCall("me",null,function(e,m){ if(!e)me=m; intro(); }); else intro(); });
+      var kb=el.querySelector("#qkeep"); if(kb) kb.addEventListener("click",function(){ openSign=true; intro(); });
     }
     intro();
   }
