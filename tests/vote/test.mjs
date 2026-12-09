@@ -161,6 +161,7 @@ r = await M.runAck(S, FIRST - 3 * HOUR, send); t("acknowledgment reminders: off 
 process.env.VOTE_EMAILS_ON = "1"; process.env.ACK_EMAILS_ON = "1";
 r = await M.run(S, FIRST - 3 * HOUR, send); t("reminders: nothing before the welcome time", sent.length === 0, r);
 r = await M.run(S, FIRST - 2 * HOUR + MIN, send); t("reminders: welcome to every voter with an email", sent.length === 5 && sent.every((m) => /you vote for MVP/.test(m.subject)), sent.map((m) => m.to));
+t("reminders: welcome says when voting opens, before the first game", /Voting opens at the first game, /.test(sent[0].text) && !/open now/.test(sent[0].text), sent[0].text);
 t("reminders: welcome names the roles", /head coach of Calheat U21 and Seattle/.test(sent.find((m) => m.to === "two@x.org").text) && /a referee/.test(sent.find((m) => m.to === "both@x.org").text));
 r = await M.run(S, FIRST - 2 * HOUR + 11 * MIN, send); t("reminders: each stage once", sent.length === 5, r);
 sent.length = 0; r = await M.run(S, DEADLINE - 20 * HOUR + MIN, send);
@@ -262,6 +263,12 @@ delete process.env.VOTE_OPEN;
 // real vote opened, then the override
 NOW = FIRST + MIN; r = await call("reset", { body: { confirm: "RESET" }, headers: adm }); t("reset: blocked again once the real vote opens", r.s === 409, r);
 process.env.VOTE_ALLOW_RESET = "1"; r = await call("reset", { body: { confirm: "RESET" }, headers: adm }); t("reset: VOTE_ALLOW_RESET=1 lifts the block", r.j.ok, r); delete process.env.VOTE_ALLOW_RESET;
+// short window: no reminder before the welcome
+{ const ro = { deadline: "2026-12-12T02:00:00Z", firstGame: "2026-12-11T20:00:00Z" };
+  const ids2 = M.stages(ro).map((x) => x.id).join(",");
+  t("reminders: a 6 hour window gives welcome, morning, last call, in that order", ids2 === "welcome,morning,last-call", ids2);
+  const ro2 = { deadline: new Date(DEADLINE).toISOString(), firstGame: new Date(FIRST).toISOString() };
+  t("reminders: the real tournament keeps all four stages", M.stages(ro2).map((x) => x.id).join(",") === "welcome,day-before,morning,last-call"); }
 // rehearsal before any workbook sync
 wipeAll(); NOW = Date.parse("2026-12-10T18:00:00Z"); r = await call("rehearsal", { body: reh(), headers: adm }); t("rehearsal: needs one workbook sync first", r.s === 409 && r.j.error === "no_roster", r);
 

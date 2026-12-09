@@ -19,14 +19,16 @@ export function stages(roster) {
   const list = [];
   if (isFinite(first) && first - 2 * H < d) list.push({ id: "welcome", at: first - 2 * H, all: true });
   list.push({ id: "day-before", at: d - 20 * H }, { id: "morning", at: d - 3 * H }, { id: "last-call", at: d - 0.75 * H });
-  return list.sort((a, b) => a.at - b.at);
+  // With a short window (a rehearsal), a reminder would fall before the welcome: drop it.
+  const w = list.find((x) => x.id === "welcome");
+  return list.filter((x) => !w || x === w || x.at > w.at).sort((a, b) => a.at - b.at);
 }
 
 function when(ms) {
   return new Date(ms).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) + " Pacific time";
 }
 
-export function message(stage, person, missing, deadline, url = voteUrl(null)) {
+export function message(stage, person, missing, deadline, url = voteUrl(null), opens = null) {
   const teams = person.roles.filter((r) => r.type === "coach").map((r) => r.voterTeam);
   const parts = [];
   if (teams.length) parts.push("head coach of " + teams.join(" and "));
@@ -38,7 +40,8 @@ export function message(stage, person, missing, deadline, url = voteUrl(null)) {
       subject: "CalCup 2027: you vote for MVP and MVG",
       text: "Hello " + person.name + ",\n\n" +
         "As " + ballots + ", you vote for this year's MVP and MVG awards (Men and Women). " +
-        "Voting is open now on the CalCup site and closes " + when(deadline) + ", before the first final.\n\n" +
+        (opens ? "Voting opens at the first game, " + when(opens) + ", " : "Voting is open now on the CalCup site ") +
+        "and closes " + when(deadline) + ", before the first final.\n\n" +
         "Sign in at " + url + " with this email address. You will receive a 6 digit code.\n\n" +
         "During the tournament you can keep private notes and star players on the same page. " +
         "Starred players appear first when you vote. You can change your votes until the deadline." + sign
@@ -74,7 +77,7 @@ export async function run(st, now = Date.now(), send = sendEmail) {
     }
     due.forEach((s) => { if (!sent[s.id]) sent[s.id] = "skipped"; });
     if (latest.all || missing.length) {
-      const m = message(latest.id, person, missing, d, voteUrl(roster));
+      const m = message(latest.id, person, missing, d, voteUrl(roster), roster.firstGame && Date.parse(roster.firstGame) > now ? Date.parse(roster.firstGame) : null);
       const r = await send(person.email, subjectOf(roster, m.subject), m.text);
       if (r.ok) sent[latest.id] = new Date(now).toISOString(); else delete sent[latest.id]; // a failed send is retried on the next run
       log.push(person.email + " " + latest.id + " " + (r.ok ? "sent" : "failed " + r.reason));

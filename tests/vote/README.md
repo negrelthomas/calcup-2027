@@ -16,7 +16,7 @@ From this folder:
     npx esbuild entry.mjs --bundle --format=esm --platform=node --alias:@netlify/blobs=./blobs-mock.mjs --outfile=bundle.mjs
     node test.mjs ./bundle.mjs
 
-Expected last line: `123 passed, 0 failed`.
+Expected last line: `126 passed, 0 failed`.
 
 ## Rehearsal on the live site
 
