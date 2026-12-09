@@ -28,14 +28,14 @@
     var d = new Date(iso); if (isNaN(d)) return "to be confirmed";
     return d.toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
   }
-  function countdown(iso) {
+  function countdown(iso, over) {
     var ms = Date.parse(iso) - Date.now(); if (!isFinite(ms)) return "";
-    if (ms <= 0) return "Voting is closed";
+    if (ms <= 0) return over || "Voting is closed";
     var m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
     return (d ? d + " d " : "") + (d || h ? h + " h " : "") + mm + " min left";
   }
   function tickCountdowns() {
-    Array.prototype.forEach.call(document.querySelectorAll("[data-countdown]"), function (el) { el.textContent = countdown(el.getAttribute("data-countdown")); });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-countdown]"), function (el) { el.textContent = countdown(el.getAttribute("data-countdown"), el.getAttribute("data-over")); });
   }
   setInterval(tickCountdowns, 30000);
 
@@ -195,7 +195,7 @@
     }
     return '<section><div class="card vt-card vt-ack"><h3><i class="ti ti-file-text"></i> Action needed: technical document</h3>' +
       '<p>Read the technical document, then confirm below for ' + esc(teams.join(" and ")) + '. Please confirm before the first game of the tournament: <b>' + esc(fmtWhen(A.deadline)) + '</b>' +
-      (A.deadline ? ' <span class="vt-cd" data-countdown="' + esc(A.deadline) + '">' + esc(countdown(A.deadline)) + '</span>' : '') + '.</p>' +
+      (A.deadline ? ' <span class="vt-cd" data-countdown="' + esc(A.deadline) + '" data-over="Deadline passed, please confirm now">' + esc(countdown(A.deadline, "Deadline passed, please confirm now")) + '</span>' : '') + '.</p>' +
       '<p class="vt-docbtns"><a class="btn vt-btn2" href="' + esc(url) + '" target="_blank" rel="noopener"><i class="ti ti-file-text"></i> Read the technical document</a> <a class="btn vt-btn2" href="' + esc(url) + '" download="CalCup_2027_Technical_Document.pdf"><i class="ti ti-download"></i> Download to share with your team</a> <span class="muted vt-small">Version ' + esc(A.version || "") + '</span></p>' +
       '<label class="vt-check"><input type="checkbox" id="vt-ackbox"> <span>I have read the ' + esc((A.doc && A.doc.title) || "technical document") + ', I accept its rules on behalf of ' + esc(teams.join(" and ")) + ', and I have shared it with my players and team officials.</span></label>' +
       '<button class="btn btn-pri" id="vt-ackbtn">Confirm</button><p class="vt-msg" id="vt-ackmsg"></p></div></section>';
@@ -400,7 +400,7 @@
       '<div class="vt-grid">' +
       '<div class="card vt-card"><h3>Deadline</h3><p class="vt-when">' + esc(fmtWhen(r.deadline)) + '</p>' + (r.deadline ? '<p class="vt-cd" data-countdown="' + esc(r.deadline) + '">' + esc(countdown(r.deadline)) + '</p>' : '') + '</div>' +
       '<div class="card vt-card"><h3>Ballots</h3><p class="vt-when">' + complete + ' of ' + roles.length + ' complete</p><p class="muted">' + (started - complete) + ' in progress, ' + (roles.length - started) + ' not started</p></div>' +
-      '<div class="card vt-card"><h3>Technical document</h3><p class="vt-when">' + ackOk + ' of ' + A.items.length + ' teams confirmed on time</p>' + (A.deadline ? '<p class="vt-cd" data-countdown="' + esc(A.deadline) + '">' + esc(countdown(A.deadline)) + '</p>' : '') + '</div>' +
+      '<div class="card vt-card"><h3>Technical document</h3><p class="vt-when">' + ackOk + ' of ' + A.items.length + ' teams confirmed on time</p>' + (A.deadline ? '<p class="vt-cd" data-countdown="' + esc(A.deadline) + '" data-over="First game started">' + esc(countdown(A.deadline, "First game started")) + '</p>' : '') + '</div>' +
       '<div class="card vt-card"><h3>Voter list</h3><p class="muted">Synced from the workbook ' + esc(r.syncedAt ? new Date(r.syncedAt).toLocaleString("en-US", { timeZone: "America/Los_Angeles" }) : "never") + '.</p>' +
       (r.missingEmail.length ? '<p class="vt-msg bad">No email, cannot sign in: ' + esc(r.missingEmail.join(", ")) + '</p>' : '') + '</div></div>' +
       ackSection +
