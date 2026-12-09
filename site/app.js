@@ -7,7 +7,7 @@
      false = full site back on. Nothing else to change. */
   var PREVIEW_MODE = true;
   var QUIZ_LIVE = true; // referee quiz and flashcards open while the rest of the site is in preview (practice board until the first game)
-  var LIVE_PAGES = ["refquiz.html", "handball-referee-flashcards.html", "donors.html", "concession.html", "raffle.html", "physio.html", "registered.html", "toolkit.html", "vote-admin.html", "refquiz-admin.html", "referees.html", "history.html", "info.html", "live.html"];
+  var LIVE_PAGES = ["refquiz.html", "handball-referee-flashcards.html", "donors.html", "concession.html", "raffle.html", "physio.html", "registered.html", "toolkit.html", "vote-admin.html", "refquiz-admin.html", "referees.html", "history.html", "info.html", "live.html", "privacy.html"];
 
   var D = window.CALCUP || {};
   var M = D.meta || {};
@@ -784,7 +784,7 @@
   function qRules(closesAt,opensAt){
     return '<details class="quiz-rules"><summary>Leaderboard rules</summary><ul>'+
       '<li>Until the first game of the tournament'+(opensAt?', '+qWhen(opensAt):'')+', scores go on a practice leaderboard that does not count for the prize. The prize leaderboard starts empty at that time.</li>'+
-      '<li>Anyone can play. To appear on the leaderboard, verify your email with a 6 digit code, or continue with Google where the button is shown, and choose a nickname. Only your email address is used. The code is valid for 30 minutes. A round played without signing in can be added when you join from the same phone or computer, within 3 hours.</li>'+
+      '<li>Anyone can play. To appear on the leaderboard, verify your email with a 6 digit code, or continue with Google where the button is shown, and choose a nickname. Only your email address is used (see <a href="privacy.html">Privacy</a>). The code is valid for 30 minutes. A round played without signing in can be added when you join from the same phone or computer, within 3 hours.</li>'+
       '<li>No code email? Check your spam folder for a message from calcup@calheat.com or send the code again. You can also write to calcup@calheat.com, and during the tournament the organizers at the concession stand can give you a code.</li>'+
       '<li>Certified referees, in the USA or any other country, can play but cannot appear on the leaderboard or win the prize. The organizers confirm the winner is not a certified referee before awarding it.</li>'+
       '<li>Play as often as you like. Your best round counts. Ties go to the fastest total time.</li>'+
@@ -1003,7 +1003,7 @@
     if (!document.querySelector(".site-foot")) {
       var _ft = document.createElement("footer");
       _ft.className = "site-foot";
-      _ft.innerHTML = '<div class="wrap">Questions? Contact the organizing committee at <a href="mailto:calcup@calheat.com">calcup@calheat.com</a> &middot; Hosted by San Francisco CalHeat</div>';
+      _ft.innerHTML = '<div class="wrap">Questions? Contact the organizing committee at <a href="mailto:calcup@calheat.com">calcup@calheat.com</a> &middot; Hosted by San Francisco CalHeat &middot; <a href="privacy.html">Privacy</a></div>';
       document.body.appendChild(_ft);
     }
 
