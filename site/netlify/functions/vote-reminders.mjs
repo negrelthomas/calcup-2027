@@ -44,14 +44,14 @@ export function message(stage, person, missing, deadline, url = voteUrl(null), o
         "and closes " + when(deadline) + ", before the first final.\n\n" +
         "Sign in at " + url + " with this email address. You will receive a 6 digit code.\n\n" +
         "During the tournament you can keep private notes and star players on the same page. " +
-        "Starred players appear first when you vote. You can change your votes until the deadline." + sign
+        "Starred players appear first when you vote. There is no submit button: the votes saved when voting closes are the ones counted, and you can change them until then." + sign
     };
   }
   const left = stage === "last-call" ? "Voting closes in 45 minutes" : ("Voting closes " + when(deadline));
   return {
     subject: stage === "last-call" ? "CalCup 2027: last call for your MVP and MVG votes" : "CalCup 2027: reminder to submit your MVP and MVG votes",
     text: "Hello " + person.name + ",\n\n" + left + ". Still missing: " + missing.join("; ") + ".\n\n" +
-      "Sign in at " + url + " with this email address to finish." + sign
+      "Sign in at " + url + " with this email address to finish. Your saved votes are counted when voting closes; awards left empty get no vote from you." + sign
   };
 }
 

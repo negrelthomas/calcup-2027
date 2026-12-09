@@ -67,7 +67,7 @@
       '<li>Sign in with the email address your team or the referee coordinator gave the organizers.</li></ul></div>' +
       '<div class="card vt-card vt-deadline"><h3><i class="ti ti-clock"></i> Deadline</h3>' +
       '<p class="vt-when">' + esc(fmtWhen(deadline)) + '</p>' +
-      '<p class="muted">Voting closes when the first final takes the court. You can change your votes as often as you like until then.</p>' +
+      '<p class="muted">Voting closes when the first final takes the court. There is no submit button: the votes you have saved at that moment are the ones counted. You can change them as often as you like until then.</p>' +
       (deadline ? '<p class="vt-cd" data-countdown="' + esc(deadline) + '">' + esc(countdown(deadline)) + '</p>' : '') + '</div>' +
       '</div>' +
       '<div class="vt-grid vt-grid-2">' +
@@ -83,7 +83,7 @@
       '<ol class="vt-steps"><li><b>Sign in</b> with your email. We send you a 6 digit code.</li>' +
       '<li><b>Take notes during the tournament.</b> Your notes are private. Star the players who stand out.</li>' +
       '<li><b>Vote in four short steps</b>, one per award. Each list only shows the players you can vote for, and your starred players come first.</li>' +
-      '<li><b>Change your votes</b> until the deadline if you see something in the last games.</li></ol></div>';
+      '<li><b>Change your votes</b> until the deadline if you see something in the last games. Whatever is saved when voting closes is final.</li></ol></div>';
   }
 
   /* ---------- rehearsal notice (organizer testing, see vote-admin.html) ---------- */
@@ -142,7 +142,7 @@
       '<button class="vt-link" id="vt-out">Sign out</button></div>' +
       (me.closed ? '<div class="vt-banner closed"><i class="ti ti-alert-triangle"></i> Voting is closed. Thank you for voting. Winners are announced at the awards ceremony.</div>'
         : me.notOpen ? '<div class="vt-banner"><i class="ti ti-clock"></i> Voting opens at the first game of the tournament, ' + esc(fmtWhen(me.opensAt)) + '. You can already read the rules and take private notes.</div>'
-        : '<div class="vt-banner"><i class="ti ti-clock"></i> Voting closes ' + esc(fmtWhen(me.deadline)) + ' <span class="vt-cd" data-countdown="' + esc(me.deadline || "") + '">' + esc(me.deadline ? countdown(me.deadline) : "") + '</span></div>');
+        : '<div class="vt-banner"><i class="ti ti-clock"></i> Voting closes ' + esc(fmtWhen(me.deadline)) + '. Your saved votes are counted at that time. <span class="vt-cd" data-countdown="' + esc(me.deadline || "") + '">' + esc(me.deadline ? countdown(me.deadline) : "") + '</span></div>');
   }
   function bindHeader() {
     document.getElementById("vt-out").addEventListener("click", function () { api("logout", { method: "POST" }).then(function () { lsSet(TOK_KEY, null); renderSignIn("You are signed out."); }); });
@@ -294,7 +294,7 @@
         return '<div class="vt-rev"><div class="vt-rev-h"><b>' + esc(c.label) + '</b><button class="vt-link" data-goto="' + i + '">Change</button></div>' +
           (pk.length ? '<ol>' + pk.map(function (id) { var p = playerById(id); return '<li>' + esc(p ? playerLabel(p) + ", " + teamName(p.team) : id) + '</li>'; }).join("") + '</ol>' : '<p class="vt-msg bad">Not voted yet</p>') + '</div>';
       }).join("") +
-        (doneCats(role.id).length === cats.length ? '<p class="vt-msg ok">&#10003; Your ballot is complete. You can change it until ' + esc(fmtWhen(me.deadline)) + '.</p>' : '<p class="vt-msg bad">Your ballot is not complete yet.</p>') +
+        (doneCats(role.id).length === cats.length ? '<p class="vt-msg ok">&#10003; Your ballot is complete and saved. Nothing else to submit: these votes are counted when voting closes, ' + esc(fmtWhen(me.deadline)) + '. You can change them until then.</p>' : '<p class="vt-msg bad">Your ballot is not complete yet. Saved awards count; an award left empty when voting closes gets no vote from you.</p>') +
         '<div class="vt-nav"><button class="btn vt-btn2" id="vt-prev"><i class="ti ti-arrow-left"></i> Back</button><button class="btn btn-pri" id="vt-done">Back to my page</button></div></div>';
     }
     root.innerHTML = head + body;
