@@ -24,7 +24,8 @@ export function safeEq(a, b) {
 
 export async function loadRoster(st) { return (await st.get("roster", { type: "json" })) || null; }
 export function deadlineOf(roster) {
-  const d = process.env.VOTE_DEADLINE || (roster && roster.deadline);
+  // A rehearsal carries its own times; the env overrides only apply to the real vote.
+  const d = (roster && roster.rehearsal) ? roster.deadline : (process.env.VOTE_DEADLINE || (roster && roster.deadline));
   const t = d ? Date.parse(d) : NaN;
   return isFinite(t) ? t : null;
 }
@@ -87,11 +88,88 @@ export const TECH_DOC = {
   url: "assets/docs/CalCup_2027_Technical_Document.pdf",
   title: "2027 California Cup technical document"
 };
-export const techDocVersion = () => process.env.TECH_DOC_VERSION || "v1 (Oct 2026)";
+export const techDocVersion = () => process.env.TECH_DOC_VERSION || "v2 (Dec 2026)";
 // Deadline: court time of the first game of the tournament (from Games Schedule), or env ACK_DEADLINE.
 export function ackDeadlineOf(roster) {
-  const d = process.env.ACK_DEADLINE || (roster && roster.firstGame);
+  const d = (roster && roster.rehearsal) ? roster.firstGame : (process.env.ACK_DEADLINE || (roster && roster.firstGame));
   const t = d ? Date.parse(d) : NaN;
   return isFinite(t) ? t : null;
 }
 export const coachRoles = (person) => (person.roles || []).filter((r) => r.type === "coach");
+
+
+// ===== Rehearsal and reset (organizer testing) =====
+// A rehearsal replaces the voter list with a handful of testers and its own opening and closing
+// times, so the whole path (sign in codes, reminders, ballots, results) can be tried on the live
+// site before the tournament. While it runs, the workbook sync is parked in "roster-real" and
+// emails only go to the testers, because nobody else is on the list. Reset wipes everything a
+// test produced and puts the workbook list back.
+export const TEST_PREFIXES = ["ballot/", "notes/", "ack/", "remind/", "remindack/", "code/", "sess/"];
+export async function wipeTestData(st) {
+  const counts = {};
+  for (const p of TEST_PREFIXES) {
+    const { blobs } = await st.list({ prefix: p });
+    for (const b of blobs) await st.delete(b.key);
+    counts[p.slice(0, -1)] = blobs.length;
+  }
+  return counts;
+}
+// Subject prefix and page link used in rehearsal emails (the page is still behind the preview gate).
+export const subjectOf = (roster, subject) => (roster && roster.rehearsal ? "TEST: " : "") + subject;
+export function voteUrl(roster) {
+  const u = process.env.VOTE_URL || "https://calcup-2027.netlify.app/vote.html";
+  return roster && roster.rehearsal && u.indexOf("preview=vote") < 0 ? u + (u.indexOf("?") < 0 ? "?" : "&") + "preview=vote" : u;
+}
+const FIRST = ["Alex", "Sam", "Jordan", "Robin", "Charlie", "Morgan", "Casey", "Jamie", "Taylor", "Riley", "Quinn", "Avery", "Dana", "Elliot"];
+const LAST = ["Sample", "Tester", "Demo", "Trial", "Example", "Mock", "Placeholder", "Dryrun", "Pilot", "Proof", "Draft", "Check", "Probe", "Model"];
+// Builds the rehearsal list from the real one: same teams, real players where the workbook
+// has them, invented players (12 field players and 2 goalkeepers) for teams without a roster.
+export function buildRehearsal(real, body, now = Date.now()) {
+  const fail = (m) => { const e = new Error(m); e.bad = true; throw e; };
+  const first = Date.parse(body && body.firstGame), dl = Date.parse(body && body.deadline);
+  if (!isFinite(first) || !isFinite(dl)) fail("Give an opening and a closing time.");
+  if (dl <= first) fail("The closing time must be after the opening time.");
+  if (dl <= now) fail("The closing time must be in the future.");
+  const all = (real && real.teams) || [];
+  const reg = (real && real.registeredTeams) || [];
+  const teams = reg.length ? all.filter((t) => reg.indexOf(t.id) >= 0) : all;
+  if (!teams.length) fail("No teams yet. The workbook has to be synced once before a rehearsal.");
+  const players = [];
+  teams.forEach((t, ti) => {
+    const own = ((real && real.players) || []).filter((p) => p.team === t.id);
+    if (own.length) { own.forEach((p) => players.push(p)); return; }
+    for (let i = 0; i < 14; i++) {
+      const gk = i >= 12;
+      players.push({ id: "test-" + t.id + "-" + (i + 1), team: t.id, n: gk ? (i === 12 ? 1 : 16) : i + 2,
+        name: FIRST[(i + ti) % FIRST.length] + " " + LAST[(i * 3 + ti) % LAST.length], div: t.div, gk, test: true });
+    }
+  });
+  const find = (x) => { const k = String(x || "").trim().toLowerCase(); return teams.find((t) => t.id.toLowerCase() === k || String(t.name).toLowerCase() === k); };
+  const testers = Array.isArray(body.testers) ? body.testers : [];
+  if (!testers.length) fail("Add at least one tester.");
+  const seen = {}, taken = {}; let refs = 0;
+  const voters = testers.map((x) => {
+    const name = String((x && x.name) || "").trim(), email = normEmail(x && x.email);
+    if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail("Each tester needs a name and an email address: " + (name || email || "empty line"));
+    if (seen[email]) fail("This email is listed twice: " + email);
+    seen[email] = 1;
+    const p = { id: "v" + sha("test:" + email).slice(0, 10), name, email, roles: [], exclude: [] };
+    const roles = Array.isArray(x.roles) ? x.roles : [];
+    if (!roles.length) fail(name + " has no role. Use referee or a team name.");
+    roles.forEach((r) => {
+      if (/^ref(eree)?$/i.test(String(r).trim())) {
+        if (!p.roles.some((q) => q.type === "ref")) p.roles.push({ id: "ref-t" + (++refs), type: "ref", team: null, label: "Referee", voterTeam: "Referee Crew" });
+        return;
+      }
+      const t = find(r);
+      if (!t) fail("Unknown team for " + name + ": " + r);
+      if (taken[t.id]) fail(t.name + " already has a head coach in this rehearsal.");
+      taken[t.id] = 1;
+      p.roles.push({ id: "coach-" + t.id, type: "coach", team: t.id, label: "Head coach, " + t.name, voterTeam: t.name });
+      p.exclude.push(t.id);
+    });
+    return p;
+  });
+  return { rehearsal: true, startedAt: new Date(now).toISOString(), firstGame: new Date(first).toISOString(), deadline: new Date(dl).toISOString(),
+    finalGame: null, voters, players, teams: all, registeredTeams: teams.map((t) => t.id), missingEmail: [], sheetOrder: [] };
+}

@@ -86,9 +86,14 @@
       '<li><b>Change your votes</b> until the deadline if you see something in the last games.</li></ol></div>';
   }
 
+  /* ---------- rehearsal notice (organizer testing, see vote-admin.html) ---------- */
+  function rehearsalHTML() {
+    return '<div class="vt-banner closed"><i class="ti ti-alert-triangle"></i> <b>Rehearsal.</b> This is a test of the voting page. Dates are test dates, some players are invented, and everything entered here is deleted afterwards.</div>';
+  }
+
   /* ---------- sign in ---------- */
   function renderSignIn(msg) {
-    root.innerHTML = ackIntroHTML(PUB.firstGame) + rulesHTML(PUB.deadline) +
+    root.innerHTML = (PUB.rehearsal ? rehearsalHTML() : '') + ackIntroHTML(PUB.firstGame) + rulesHTML(PUB.deadline) +
       '<div class="card vt-card vt-signin" id="signin"><h3><i class="ti ti-mail"></i> Sign in</h3>' +
       '<form id="f-email" class="vt-form"><label for="vt-email">Email address</label>' +
       '<div class="vt-row"><input id="vt-email" type="email" autocomplete="email" required placeholder="name@example.com">' +
@@ -133,7 +138,7 @@
 
   function headerHTML() {
     var me = S.me;
-    return '<div class="vt-bar"><div><b>' + esc(me.person.name) + '</b> <span class="muted">' + esc(me.person.email) + '</span></div>' +
+    return (me.rehearsal ? rehearsalHTML() : '') + '<div class="vt-bar"><div><b>' + esc(me.person.name) + '</b> <span class="muted">' + esc(me.person.email) + '</span></div>' +
       '<button class="vt-link" id="vt-out">Sign out</button></div>' +
       (me.closed ? '<div class="vt-banner closed"><i class="ti ti-alert-triangle"></i> Voting is closed. Thank you for voting. Winners are announced at the awards ceremony.</div>'
         : me.notOpen ? '<div class="vt-banner"><i class="ti ti-clock"></i> Voting opens at the first game of the tournament, ' + esc(fmtWhen(me.opensAt)) + '. You can already read the rules and take private notes.</div>'
@@ -374,7 +379,24 @@
       return '<div class="card vt-card"><div class="vt-rev-h"><h3>' + esc(c.label) + '</h3><button class="btn vt-btn2 vt-small" data-copy="' + c.id + '"><i class="ti ti-clipboard-text"></i> Copy for MVP Voting tab</button></div>' +
         (t.length ? '<div class="vt-tablewrap"><table class="vt-table"><thead><tr><th>#</th><th>Player</th><th>Team</th><th>1st</th><th>2nd</th><th>3rd</th><th>Pts</th></tr></thead><tbody>' + body + '</tbody></table></div>' : '<p class="muted">No votes yet.</p>') + '</div>';
     }).join("");
+    var regTeams = r.teams.filter(function (t) { return !r.registeredTeams || !r.registeredTeams.length || r.registeredTeams.indexOf(t.id) >= 0; });
+    var testSection = '<section><div class="sec-head"><h2>Rehearsal and reset</h2><span class="note">Organizer testing</span></div>' +
+      (r.realVoteOpen ? '<div class="card vt-card"><p>The real vote has opened. Rehearsal and reset are blocked so that no real ballot is lost.</p></div>' :
+      '<div class="vt-grid vt-grid-2">' +
+      '<div class="card vt-card"><h3><i class="ti ti-flag"></i> Start a rehearsal</h3>' +
+      '<p class="muted vt-small">Testers replace the voter list until the reset. Only they receive emails, with a subject starting with TEST. Teams with a roster in the workbook keep their players, the others get invented players. The workbook list is kept aside and comes back with the reset. Testers open <b>vote.html?preview=vote</b>.</p>' +
+      '<form id="f-reh" class="vt-form"><label for="vt-reh-t">Testers, one per line: name, email, then referee and or team names</label>' +
+      '<textarea id="vt-reh-t" rows="5" style="width:100%;font:inherit;padding:10px;border:1px solid var(--line,#D5DCE3);border-radius:10px" placeholder="Jane Doe, jane@example.com, Calheat W&#10;John Doe, john@example.com, referee, Calheat"></textarea>' +
+      '<p class="muted vt-small">Teams: ' + esc(regTeams.map(function (t) { return t.name; }).join(", ")) + '</p>' +
+      '<label for="vt-reh-o">Vote opens, standing in for the first game (your local time)</label><input id="vt-reh-o" type="datetime-local" required>' +
+      '<label for="vt-reh-c">Vote closes, standing in for the first final</label><input id="vt-reh-c" type="datetime-local" required>' +
+      '<p><button class="btn btn-pri" type="submit">' + (r.rehearsal ? 'Restart the rehearsal' : 'Start the rehearsal') + '</button></p></form><p class="vt-msg" id="vt-rehmsg"></p></div>' +
+      '<div class="card vt-card"><h3><i class="ti ti-alert-triangle"></i> Reset</h3>' +
+      '<p>Deletes every ballot, private note, technical document confirmation, reminder record, sign in code and session. ' + (r.rehearsal ? 'Ends the rehearsal and puts the workbook voter list back.' : 'The voter list from the workbook stays.') + ' This cannot be undone and is blocked once the real vote has opened.</p>' +
+      '<form id="f-reset" class="vt-form"><label for="vt-reset-w">Type RESET to confirm</label><div class="vt-row"><input id="vt-reset-w" autocomplete="off" required><button class="btn vt-btn2" type="submit">Reset</button></div></form><p class="vt-msg" id="vt-resetmsg"></p></div></div>') +
+      '</section>';
     root.innerHTML =
+      (r.rehearsal ? '<div class="vt-banner closed"><i class="ti ti-alert-triangle"></i> <b>Rehearsal running</b> since ' + esc(fmtWhen(r.rehearsal.startedAt)) + '. Vote opens ' + esc(fmtWhen(r.rehearsal.opensAt)) + ' and closes ' + esc(fmtWhen(r.deadline)) + '. ' + r.rehearsal.invented + ' invented players. The workbook voter list is on hold until the reset.</div>' : '') +
       '<div class="vt-grid">' +
       '<div class="card vt-card"><h3>Deadline</h3><p class="vt-when">' + esc(fmtWhen(r.deadline)) + '</p>' + (r.deadline ? '<p class="vt-cd" data-countdown="' + esc(r.deadline) + '">' + esc(countdown(r.deadline)) + '</p>' : '') + '</div>' +
       '<div class="card vt-card"><h3>Ballots</h3><p class="vt-when">' + complete + ' of ' + roles.length + ' complete</p><p class="muted">' + (started - complete) + ' in progress, ' + (roles.length - started) + ' not started</p></div>' +
@@ -385,7 +407,28 @@
       '<section><div class="sec-head"><h2>Results</h2><span class="note">Confidential until the ceremony</span></div><div class="vt-grid vt-grid-2">' + tallies + '</div>' +
       '<p class="muted vt-small">Copy pastes 21 rows into columns C to E of the MVP Voting tab: at C6 for MVP Men, C30 for MVP Women, C54 for MVG Men, C78 for MVG Women. Rows follow the Voters Master order, so the workbook rankings and the Control Panel update on their own.</p>' +
       '<p class="vt-msg" id="vt-copymsg"></p></section>' +
-      '<section><div class="sec-head"><h2>Voters</h2><button class="btn vt-btn2 vt-small" id="vt-csv"><i class="ti ti-download"></i> All ballots CSV</button></div><div class="vt-tablewrap"><table class="vt-table"><thead><tr><th>Voter</th><th>Ballot</th><th>MVP M, MVP W, MVG M, MVG W</th><th>Last change</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+      '<section><div class="sec-head"><h2>Voters</h2><button class="btn vt-btn2 vt-small" id="vt-csv"><i class="ti ti-download"></i> All ballots CSV</button></div><div class="vt-tablewrap"><table class="vt-table"><thead><tr><th>Voter</th><th>Ballot</th><th>MVP M, MVP W, MVG M, MVG W</th><th>Last change</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>' + testSection;
+    var tokA = lsGet(ADM_KEY, true);
+    function sayA(id, t, bad) { var m = document.getElementById(id); if (m) { m.textContent = t || ""; m.className = "vt-msg" + (bad ? " bad" : " ok"); } }
+    var fReh = document.getElementById("f-reh");
+    if (fReh) fReh.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var testers = document.getElementById("vt-reh-t").value.split(/\n/).map(function (l) { return l.split(",").map(function (x) { return x.trim(); }); })
+        .filter(function (p) { return p.join("") !== ""; }).map(function (p) { return { name: p[0], email: p[1] || "", roles: p.slice(2).filter(Boolean) }; });
+      var o = new Date(document.getElementById("vt-reh-o").value), c = new Date(document.getElementById("vt-reh-c").value);
+      if (isNaN(o) || isNaN(c)) return sayA("vt-rehmsg", "Give an opening and a closing time.", true);
+      sayA("vt-rehmsg", "Starting...");
+      api("rehearsal", { method: "POST", admin: tokA, noAuth: true, body: { testers: testers, firstGame: o.toISOString(), deadline: c.toISOString() } }).then(function (x) {
+        if (x.ok) loadAdmin(); else sayA("vt-rehmsg", x.message || "The rehearsal could not start.", true);
+      });
+    });
+    var fReset = document.getElementById("f-reset");
+    if (fReset) fReset.addEventListener("submit", function (e) {
+      e.preventDefault(); sayA("vt-resetmsg", "Resetting...");
+      api("reset", { method: "POST", admin: tokA, noAuth: true, body: { confirm: document.getElementById("vt-reset-w").value.trim() } }).then(function (x) {
+        if (x.ok) loadAdmin(); else sayA("vt-resetmsg", x.message || "The reset failed.", true);
+      });
+    });
     function rowsFor(cat) {
       var order = r.sheetOrder && r.sheetOrder.length ? r.sheetOrder : roles.map(function (x) { return { role: x.r.id }; });
       var lines = order.map(function (o) {
@@ -421,5 +464,16 @@
   /* ---------- start ---------- */
   if (ADMIN) loadAdmin();
   else if (lsGet(TOK_KEY)) load();
-  else renderSignIn();
+  else {
+    renderSignIn();
+    // The server knows the current times (a schedule change, or a rehearsal with its own dates).
+    api("status", { noAuth: true }).then(function (s) {
+      if (!s || !s.ready || !root.isConnected) return; // page still behind the preview gate
+      var changed = !!s.rehearsal !== !!PUB.rehearsal || (s.deadline && Date.parse(s.deadline) !== Date.parse(PUB.deadline)) || (s.firstGame && Date.parse(s.firstGame) !== Date.parse(PUB.firstGame));
+      var typing = (document.getElementById("vt-email") || {}).value;
+      if (!changed || typing || lsGet(TOK_KEY)) return;
+      PUB = { deadline: s.deadline || PUB.deadline, firstGame: s.firstGame || PUB.firstGame, rehearsal: !!s.rehearsal };
+      renderSignIn();
+    });
+  }
 })();

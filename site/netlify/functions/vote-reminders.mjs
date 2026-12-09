@@ -8,7 +8,7 @@
 //   last-call deadline minus 45 minutes, voters with an incomplete ballot
 // Each stage goes once per voter. If several stages are due at once (switched on late),
 // only the latest is sent.
-import { CATS, store, loadRoster, deadlineOf, sendEmail, ackDeadlineOf, coachRoles, TECH_DOC } from "../voting-core.mjs";
+import { CATS, store, loadRoster, deadlineOf, sendEmail, ackDeadlineOf, coachRoles, TECH_DOC, subjectOf, voteUrl } from "../voting-core.mjs";
 
 export const config = { schedule: "*/10 * * * *" };
 
@@ -26,8 +26,7 @@ function when(ms) {
   return new Date(ms).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) + " Pacific time";
 }
 
-export function message(stage, person, missing, deadline) {
-  const url = process.env.VOTE_URL || "https://calcup-2027.netlify.app/vote.html";
+export function message(stage, person, missing, deadline, url = voteUrl(null)) {
   const teams = person.roles.filter((r) => r.type === "coach").map((r) => r.voterTeam);
   const parts = [];
   if (teams.length) parts.push("head coach of " + teams.join(" and "));
@@ -54,8 +53,9 @@ export function message(stage, person, missing, deadline) {
 }
 
 export async function run(st, now = Date.now(), send = sendEmail) {
-  if (process.env.VOTE_EMAILS_ON !== "1") return { skipped: "VOTE_EMAILS_ON is not 1" };
   const roster = await loadRoster(st); if (!roster) return { skipped: "no roster" };
+  // A rehearsal only lists testers, so its emails go out without the switch.
+  if (process.env.VOTE_EMAILS_ON !== "1" && !roster.rehearsal) return { skipped: "VOTE_EMAILS_ON is not 1" };
   const d = deadlineOf(roster); if (d == null || now >= d) return { skipped: "no deadline or closed" };
   const due = stages(roster).filter((s) => s.at <= now);
   if (!due.length) return { skipped: "nothing due" };
@@ -74,8 +74,8 @@ export async function run(st, now = Date.now(), send = sendEmail) {
     }
     due.forEach((s) => { if (!sent[s.id]) sent[s.id] = "skipped"; });
     if (latest.all || missing.length) {
-      const m = message(latest.id, person, missing, d);
-      const r = await send(person.email, m.subject, m.text);
+      const m = message(latest.id, person, missing, d, voteUrl(roster));
+      const r = await send(person.email, subjectOf(roster, m.subject), m.text);
       if (r.ok) sent[latest.id] = new Date(now).toISOString(); else delete sent[latest.id]; // a failed send is retried on the next run
       log.push(person.email + " " + latest.id + " " + (r.ok ? "sent" : "failed " + r.reason));
     } else sent[latest.id] = "complete";
@@ -92,9 +92,9 @@ export function ackStages(roster) {
   const g = ackDeadlineOf(roster); if (g == null) return [];
   return [{ id: "ack-7d", at: g - 168 * H }, { id: "ack-3d", at: g - 72 * H }, { id: "ack-1d", at: g - 24 * H }, { id: "ack-30m", at: g - 0.5 * H }];
 }
-export function ackMessage(stage, person, teams, firstGame) {
-  const base = (process.env.VOTE_URL || "https://calcup-2027.netlify.app/vote.html").replace(/vote\.html.*$/, "");
-  const url = base + "vote.html";
+export function ackMessage(stage, person, teams, firstGame, page = voteUrl(null)) {
+  const base = page.replace(/vote\.html.*$/, "");
+  const url = page;
   const lead = stage === "ack-30m" ? "The first game of CalCup starts in 30 minutes" : ("The first game of CalCup starts " + when(firstGame));
   return {
     subject: stage === "ack-30m" ? "CalCup 2027: last call to acknowledge the technical document" : "CalCup 2027: please acknowledge the technical document",
@@ -107,8 +107,8 @@ export function ackMessage(stage, person, teams, firstGame) {
   };
 }
 export async function runAck(st, now = Date.now(), send = sendEmail) {
-  if (process.env.ACK_EMAILS_ON !== "1") return { skipped: "ACK_EMAILS_ON is not 1" };
   const roster = await loadRoster(st); if (!roster) return { skipped: "no roster" };
+  if (process.env.ACK_EMAILS_ON !== "1" && !roster.rehearsal) return { skipped: "ACK_EMAILS_ON is not 1" };
   const g = ackDeadlineOf(roster); if (g == null || now >= g) return { skipped: "no first game or started" };
   const due = ackStages(roster).filter((s) => s.at <= now);
   if (!due.length) return { skipped: "nothing due" };
@@ -122,8 +122,8 @@ export async function runAck(st, now = Date.now(), send = sendEmail) {
     for (const r of roles) { if (!(await st.get("ack/" + r.id, { type: "json" }))) open.push(r.voterTeam); }
     due.forEach((s) => { if (!sent[s.id]) sent[s.id] = "skipped"; });
     if (open.length) {
-      const m = ackMessage(latest.id, person, open, g);
-      const r = await send(person.email, m.subject, m.text);
+      const m = ackMessage(latest.id, person, open, g, voteUrl(roster));
+      const r = await send(person.email, subjectOf(roster, m.subject), m.text);
       if (r.ok) sent[latest.id] = new Date(now).toISOString(); else delete sent[latest.id];
       log.push(person.email + " " + latest.id + " " + (r.ok ? "sent" : "failed " + r.reason));
     } else sent[latest.id] = "done";

@@ -1013,7 +1013,9 @@
 
     // Preview gate — see PREVIEW_MODE switch at the top of this file.
     // Organizers can test the quiz before launch with refquiz.html?preview=quiz (not linked anywhere).
-    var _qprev = /[?&]preview=quiz\b/.test(location.search) && currentPage() === "refquiz.html";
+    // Same for the coaches and referees page during a voting rehearsal: vote.html?preview=vote.
+    var _qprev = (/[?&]preview=quiz\b/.test(location.search) && currentPage() === "refquiz.html") ||
+      (/[?&]preview=vote\b/.test(location.search) && currentPage() === "vote.html");
     if (PREVIEW_MODE) {
       if (!QUIZ_LIVE) {
         var _rb = document.querySelector(".refbar"); if (_rb) _rb.remove(); // quiz opens with the rest of the site

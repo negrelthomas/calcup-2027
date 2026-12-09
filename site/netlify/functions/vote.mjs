@@ -9,6 +9,11 @@
 //   PUT  op=ballot   Bearer        {role, cat, picks[3]} one category of one ballot, until the deadline
 //   POST op=logout   Bearer
 //   GET  op=admin    x-admin-token voters status, tallies, export (VOTE_ADMIN_TOKEN)
+//   POST op=rehearsal x-admin-token {testers[{name,email,roles[]}], firstGame, deadline} starts a rehearsal:
+//                     testers replace the voter list, the workbook sync is parked until the reset
+//   POST op=reset    x-admin-token {confirm:"RESET"} deletes ballots, notes, acknowledgments, reminder
+//                     records, codes and sessions, ends a rehearsal and restores the workbook voter list.
+//                     Refused once the real vote has opened, unless VOTE_ALLOW_RESET=1.
 //
 // Environment (Netlify > Site configuration > Environment variables):
 //   VOTE_SYNC_TOKEN   shared with the GitHub secret of the same name
@@ -23,12 +28,17 @@ import { randomBytes, randomInt } from "node:crypto";
 const CODE_TTL = 10 * 60 * 1000, SESSION_TTL = 21 * 24 * 3600 * 1000;
 const DEFAULT_OPEN = "2027-01-29T12:00:00-08:00";
 function openOf(roster) {
-  const env = process.env.VOTE_OPEN && Date.parse(process.env.VOTE_OPEN);
+  const env = !(roster && roster.rehearsal) && process.env.VOTE_OPEN && Date.parse(process.env.VOTE_OPEN);
   if (env && isFinite(env)) return env;
   const t = roster && roster.firstGame ? Date.parse(roster.firstGame) : NaN;
   return isFinite(t) ? t : Date.parse(DEFAULT_OPEN);
 }
-import { CATS, store, sha, normEmail, json, err, safeEq, loadRoster, deadlineOf, isClosed, eligible, sendEmail, tally, allBallots, TECH_DOC, techDocVersion, ackDeadlineOf, coachRoles } from "../voting-core.mjs";
+import { CATS, store, sha, normEmail, json, err, safeEq, loadRoster, deadlineOf, isClosed, eligible, sendEmail, tally, allBallots, TECH_DOC, techDocVersion, ackDeadlineOf, coachRoles, wipeTestData, buildRehearsal, subjectOf } from "../voting-core.mjs";
+
+// The real vote is under way (or over): test tools must not touch it.
+function realVoteOpen(roster) {
+  return !!roster && !roster.rehearsal && Date.now() >= openOf(roster) && process.env.VOTE_ALLOW_RESET !== "1";
+}
 
 async function session(req, st) {
   const h = req.headers.get("authorization") || "";
@@ -54,6 +64,10 @@ export default async (req) => {
       const next = { ...body, syncedAt: new Date().toISOString() };
       const h = sha(JSON.stringify({ ...body }));
       const prev = await loadRoster(st);
+      if (prev && prev.rehearsal) { // rehearsal running: keep the workbook list aside until the reset
+        next.hash = h; await st.setJSON("roster-real", next);
+        return json({ ok: true, changed: false, rehearsal: true, voters: body.voters.length, players: body.players.length });
+      }
       if (prev && prev.hash === h) return json({ ok: true, changed: false, voters: body.voters.length, players: body.players.length });
       next.hash = h;
       await st.setJSON("roster", next);
@@ -64,7 +78,9 @@ export default async (req) => {
     if (op === "status") {
       const roster = await loadRoster(st);
       const d = deadlineOf(roster);
-      return json({ ready: !!roster, deadline: d ? new Date(d).toISOString() : null, closed: isClosed(roster), now: Date.now() });
+      const ag = ackDeadlineOf(roster);
+      return json({ ready: !!roster, deadline: d ? new Date(d).toISOString() : null, closed: isClosed(roster), now: Date.now(),
+        firstGame: ag ? new Date(ag).toISOString() : null, rehearsal: !!(roster && roster.rehearsal) });
     }
 
     // ---------- sign in ----------
@@ -84,7 +100,7 @@ export default async (req) => {
       const code = String(randomInt(0, 1000000)).padStart(6, "0");
       await st.setJSON(key, { h: sha(email + ":" + code), exp: now + CODE_TTL, tries: 0, sent: sent.concat(now) });
       if (process.env.VOTE_DEV_CODES === "1") return json({ ok: true, devCode: code });
-      const r = await sendEmail(email, "Your CalCup voting code: " + code,
+      const r = await sendEmail(email, subjectOf(roster, "Your CalCup voting code: " + code),
         "Hello " + person.name + ",\n\nYour CalCup 2027 voting sign in code is " + code + ". It expires in 10 minutes.\n\n" +
         "If you did not ask for this code, you can ignore this email.\n\nCalCup 2027 organizing committee\ncalcup@calheat.com");
       if (!r.ok) return err(502, "email_failed", "The code could not be emailed. Contact calcup@calheat.com.");
@@ -105,6 +121,34 @@ export default async (req) => {
       const tok = randomBytes(32).toString("hex");
       await st.setJSON("sess/" + sha(tok), { email, exp: Date.now() + SESSION_TTL });
       return json({ ok: true, token: tok });
+    }
+
+    // ---------- rehearsal and reset (organizer testing) ----------
+    if (op === "rehearsal" || op === "reset") {
+      if (!safeEq(req.headers.get("x-admin-token"), process.env.VOTE_ADMIN_TOKEN)) return err(401, "unauthorized");
+      if (req.method !== "POST") return err(405, "post_only");
+      const cur = await loadRoster(st);
+      if (realVoteOpen(cur)) return err(409, "vote_open", "The real vote has opened. Rehearsal and reset are blocked so that no real ballot is lost.");
+      if (op === "reset") {
+        if (!body || body.confirm !== "RESET") return err(400, "confirm", "Type RESET to confirm.");
+        const deleted = await wipeTestData(st);
+        let restored = false;
+        if (cur && cur.rehearsal) {
+          const real = await st.get("roster-real", { type: "json" });
+          if (real) { await st.setJSON("roster", real); restored = true; } else await st.delete("roster");
+          await st.delete("roster-real");
+        }
+        return json({ ok: true, deleted, endedRehearsal: !!(cur && cur.rehearsal), restored });
+      }
+      const real = cur && cur.rehearsal ? await st.get("roster-real", { type: "json" }) : cur;
+      if (!real) return err(409, "no_roster", "No voter list yet. The workbook has to be synced once before a rehearsal.");
+      let next;
+      try { next = buildRehearsal(real, body || {}); } catch (e) { if (e.bad) return err(400, "bad_rehearsal", e.message); throw e; }
+      if (!(cur && cur.rehearsal)) await st.setJSON("roster-real", real);
+      await wipeTestData(st);
+      await st.setJSON("roster", next);
+      return json({ ok: true, voters: next.voters.length, ballots: next.voters.reduce((n, v) => n + v.roles.length, 0), players: next.players.length,
+        invented: next.players.filter((p) => p.test).length, firstGame: next.firstGame, deadline: next.deadline });
     }
 
     // ---------- admin ----------
@@ -137,6 +181,8 @@ export default async (req) => {
       const ackInfo = { deadline: ad ? new Date(ad).toISOString() : null, version: techDocVersion(), doc: TECH_DOC, items: acks };
       return json({ ack: ackInfo, ready: true, deadline: deadlineOf(roster) ? new Date(deadlineOf(roster)).toISOString() : null,
         closed: isClosed(roster), syncedAt: roster.syncedAt, missingEmail: roster.missingEmail || [],
+        rehearsal: roster.rehearsal ? { startedAt: roster.startedAt, opensAt: new Date(openOf(roster)).toISOString(), invented: roster.players.filter((p) => p.test).length } : null,
+        registeredTeams: roster.registeredTeams || [], realVoteOpen: realVoteOpen(roster),
         cats: CATS, teams: roster.teams, players: roster.players, sheetOrder: roster.sheetOrder || [], voters, ballots, tally: tally(roster, ballots) });
     }
 
@@ -160,7 +206,7 @@ export default async (req) => {
       const ack = { doc: TECH_DOC, version: techDocVersion(), deadline: ad ? new Date(ad).toISOString() : null, items: ackItems };
       return json({ ack, person: { name: person.name, email: person.email, roles: person.roles, exclude: person.exclude },
         deadline: d ? new Date(d).toISOString() : null, closed: isClosed(roster),
-        opensAt: new Date(openOf(roster)).toISOString(), notOpen: Date.now() < openOf(roster),
+        opensAt: new Date(openOf(roster)).toISOString(), notOpen: Date.now() < openOf(roster), rehearsal: !!roster.rehearsal,
         cats: CATS, teams: roster.teams, players: roster.players, pool, ballots, notes });
     }
 
