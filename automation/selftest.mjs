@@ -1,6 +1,6 @@
 import * as M from "./mapper.mjs";
-const TEAMS = ["Calheat","Boston TH","Seattle","LATHC","Denver Wolves","San Diego M","Calheat U21",
-  "West Point - Army M","Calheat W","Massif SLC","NYC","San Diego W","West Point - Army W"];
+const TEAMS = ["Calheat","LATHC","Seattle","Men Team 7","Calheat U21","San Diego M",
+  "West Point - Army M","Men Team 8","Calheat W","San Diego W","SoCal W","West Point - Army W"];
 function teamsSheet(names){
   const rows=[["junk"],["TeamID","Short Name","Division","Group Code","Jersey Color Home","Jersey Color Away"]];
   names.forEach((n,i)=>rows.push(["T"+i,n,(i>=8?"W":"M"),(i%2?"B":"A"),"orange","white"]));
@@ -38,13 +38,13 @@ function run(label, sheets, mode){
 const A=build(TEAMS);
 run("A healthy workbook", A, "permissive");
 run("A healthy workbook", A, "strict");
-const renamed=TEAMS.slice(); renamed[1]="Boston Team Handball";
+const renamed=TEAMS.slice(); renamed[1]="Los Angeles THC";
 const B=build(renamed);
-run("B Boston TH renamed in workbook", B, "permissive");
-run("B Boston TH renamed in workbook", B, "strict");
-const C=build(TEAMS.slice(0,11));
-run("C roster cut to 11 teams", C, "permissive");
-run("C roster cut to 11 teams", C, "strict");
+run("B LATHC renamed in workbook", B, "permissive");
+run("B LATHC renamed in workbook", B, "strict");
+const C=build(TEAMS.slice(0,10));
+run("C roster cut to 10 teams", C, "permissive");
+run("C roster cut to 10 teams", C, "strict");
 const D=build(TEAMS.concat(["Seattle"]));
 run("D duplicate Seattle row", D, "permissive");
 run("D duplicate Seattle row", D, "strict");

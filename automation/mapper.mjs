@@ -3,8 +3,13 @@
 const TEAM_ID = {
   "Calheat":"ch-orange","Boston TH":"boston","Seattle":"seattle","LATHC":"lathc",
   "Denver Wolves":"denver","San Diego M":"sd-m","Calheat U21":"ch-blue","West Point - Army M":"army-m",
-  "Calheat W":"ch-w","Massif SLC":"massif","NYC":"nyc","San Diego W":"sd-w","West Point - Army W":"army-w"
+  "Calheat W":"ch-w","Massif SLC":"massif","NYC":"nyc","San Diego W":"sd-w","West Point - Army W":"army-w",
+  "SoCal W":"socal-w",
+  // Placeholders for the two open men's slots (8M+4W). Rename or drop once the real teams register.
+  "Men Team 7":"men-7","Men Team 8":"men-8"
 };
+// Field size of the active format (8 men + 4 women). Change here if the format changes.
+const EXPECTED_TEAMS = 12;
 const idOf = (name) => TEAM_ID[String(name||"").trim()] || null;
 const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 
@@ -280,7 +285,7 @@ export function validate(model, opts){
     errors.push("scorers missing (check Individuals Stats Men and Individuals Stats Women)");
   // --- Completeness: fatal in strict, advisory in permissive ---
   const soft = mode === "strict" ? errors : warnings;
-  if(teams.length !== 13) soft.push("teams != 13 (got " + teams.length + ")");
+  if(teams.length !== EXPECTED_TEAMS) soft.push("teams != " + EXPECTED_TEAMS + " (got " + teams.length + ")");
   if(games.length < 20) soft.push("games < 20 (got " + games.length + ")");
   ["A","B","W"].forEach(g => { if(!grp[g] || !grp[g].length) soft.push("standings group " + g + " is empty"); });
   if(refs.length < 3) soft.push("referees < 3 (got " + refs.length + ")");

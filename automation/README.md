@@ -22,7 +22,7 @@ automation/               generator (this folder)
 
 Static sections (concession, lottery, sponsors, physio, press, quiz, history) are preserved
 from the existing `site/data/data.js` and only the dynamic parts are refreshed.
-A **validation gate** aborts the deploy if the data looks wrong (teams ≠ 13, empty games, etc.),
+A **validation gate** aborts the deploy if the data looks wrong (teams ≠ 12, the 8 men and 4 women of the active format, empty games, etc.),
 so a mid-edit save never pushes a broken site.
 
 ## GitHub secrets to set (repo → Settings → Secrets and variables → Actions)
