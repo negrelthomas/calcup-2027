@@ -17,11 +17,37 @@ window.CALCUP = {
   },
   "teams": [
     {
+      "id": "lathc",
+      "name": "LATHC",
+      "city": "",
+      "division": "M",
+      "group": "A",
+      "logo": "",
+      "jersey": null,
+      "jerseyKit": {
+        "home": "Blue",
+        "away": "White"
+      }
+    },
+    {
+      "id": "sd-m",
+      "name": "San Diego M",
+      "city": "",
+      "division": "M",
+      "group": "B",
+      "logo": "",
+      "jersey": null,
+      "jerseyKit": {
+        "home": "Blue",
+        "away": "White"
+      }
+    },
+    {
       "id": "ch-orange",
       "name": "Calheat",
       "city": "San Francisco, CA",
       "division": "M",
-      "group": "",
+      "group": "A",
       "logo": "",
       "jersey": {
         "c": "#F47920",
@@ -33,11 +59,24 @@ window.CALCUP = {
       }
     },
     {
+      "id": "seattle",
+      "name": "Seattle",
+      "city": "",
+      "division": "M",
+      "group": "A",
+      "logo": "",
+      "jersey": null,
+      "jerseyKit": {
+        "home": "Green",
+        "away": "White"
+      }
+    },
+    {
       "id": "ch-blue",
       "name": "Calheat U21",
       "city": "San Francisco, CA",
       "division": "M",
-      "group": "",
+      "group": "B",
       "logo": "",
       "jersey": {
         "c": "#1F3A93",
@@ -49,11 +88,63 @@ window.CALCUP = {
       }
     },
     {
+      "id": "army-m",
+      "name": "West Point - Army M",
+      "city": "",
+      "division": "M",
+      "group": "B",
+      "logo": "",
+      "jersey": null,
+      "jerseyKit": {
+        "home": "Black",
+        "away": "Gold"
+      }
+    },
+    {
+      "id": "men-7",
+      "name": "Men Team 7",
+      "city": "",
+      "division": "M",
+      "group": "A",
+      "logo": "",
+      "jersey": null,
+      "jerseyKit": {
+        "home": "TBD",
+        "away": "TBD"
+      }
+    },
+    {
+      "id": "men-8",
+      "name": "Men Team 8",
+      "city": "",
+      "division": "M",
+      "group": "B",
+      "logo": "",
+      "jersey": null,
+      "jerseyKit": {
+        "home": "TBD",
+        "away": "TBD"
+      }
+    },
+    {
+      "id": "sd-w",
+      "name": "San Diego W",
+      "city": "",
+      "division": "W",
+      "group": "W",
+      "logo": "",
+      "jersey": null,
+      "jerseyKit": {
+        "home": "Blue",
+        "away": "White"
+      }
+    },
+    {
       "id": "ch-w",
       "name": "Calheat W",
       "city": "San Francisco, CA",
       "division": "W",
-      "group": "",
+      "group": "W",
       "logo": "",
       "jersey": {
         "c": "#F47920",
@@ -69,12 +160,25 @@ window.CALCUP = {
       "name": "West Point - Army W",
       "city": "",
       "division": "W",
-      "group": "",
+      "group": "W",
       "logo": "",
       "jersey": null,
       "jerseyKit": {
         "home": "Black",
         "away": "Gold"
+      }
+    },
+    {
+      "id": "socal-w",
+      "name": "SoCal W",
+      "city": "",
+      "division": "W",
+      "group": "W",
+      "logo": "",
+      "jersey": null,
+      "jerseyKit": {
+        "home": "TBD",
+        "away": "TBD"
       }
     }
   ],
@@ -1851,28 +1955,8 @@ window.CALCUP = {
       "court": 1,
       "division": "W",
       "group": "W",
-      "teamA": "tbd-w1",
-      "teamB": "tbd-w2",
-      "scoreA": null,
-      "scoreB": null,
-      "status": "upcoming",
-      "refs": "Referee 1 (TBD) / Referee 2 (TBD)",
-      "table": [
-        "Omar Bentahar",
-        "Jules Fortin"
-      ],
-      "jA": "TBD",
-      "jB": "TBD"
-    },
-    {
-      "no": 2,
-      "day": "Fri",
-      "time": "5:00 PM",
-      "court": 1,
-      "division": "M",
-      "group": "A",
-      "teamA": "tbd-a1",
-      "teamB": "tbd-a2",
+      "teamA": "ch-w",
+      "teamB": "sd-w",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -1881,8 +1965,28 @@ window.CALCUP = {
         "Omar Bentahar",
         "Jules Fortin"
       ],
-      "jA": "TBD",
-      "jB": "TBD"
+      "jA": "White",
+      "jB": "Blue"
+    },
+    {
+      "no": 2,
+      "day": "Fri",
+      "time": "5:00 PM",
+      "court": 1,
+      "division": "M",
+      "group": "A",
+      "teamA": "ch-orange",
+      "teamB": "lathc",
+      "scoreA": null,
+      "scoreB": null,
+      "status": "upcoming",
+      "refs": "Mathilde Cournil / Loriane Lamour",
+      "table": [
+        "Omar Bentahar",
+        "Jules Fortin"
+      ],
+      "jA": "White",
+      "jB": "Blue"
     },
     {
       "no": 3,
@@ -1891,18 +1995,18 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "B",
-      "teamA": "tbd-b1",
-      "teamB": "tbd-b2",
+      "teamA": "ch-blue",
+      "teamB": "sd-m",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Anastasia Bohoiavlenska / Cristina Molina Hidalgo",
+      "refs": "Teodora Bosonea / Keira Hopkinson",
       "table": [
         "Omar Bentahar",
         "Jules Fortin"
       ],
-      "jA": "TBD",
-      "jB": "TBD"
+      "jA": "White",
+      "jB": "Blue"
     },
     {
       "no": 4,
@@ -1911,18 +2015,18 @@ window.CALCUP = {
       "court": 1,
       "division": "W",
       "group": "W",
-      "teamA": "tbd-w3",
-      "teamB": "tbd-w4",
+      "teamA": "socal-w",
+      "teamB": "army-w",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Ezekiel McClintock / Paulo Barr-Gutierrez",
+      "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [
         "Jacqueline  Sandoval",
         "Anais Chretien"
       ],
       "jA": "TBD",
-      "jB": "TBD"
+      "jB": "Black"
     },
     {
       "no": 5,
@@ -1931,17 +2035,17 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "A",
-      "teamA": "tbd-a3",
-      "teamB": "tbd-a4",
+      "teamA": "seattle",
+      "teamB": "men-7",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Referee 9 (TBD) / Referee 10 (TBD)",
+      "refs": "Halina Lehto / Azadeh Ahmadi",
       "table": [
         "Ezekiel McClintock",
         "Anais Chretien"
       ],
-      "jA": "TBD",
+      "jA": "Green",
       "jB": "TBD"
     },
     {
@@ -1951,17 +2055,17 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "B",
-      "teamA": "tbd-b3",
-      "teamB": "tbd-b4",
+      "teamA": "army-m",
+      "teamB": "men-8",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Referee 1 (TBD) / Referee 2 (TBD)",
+      "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [
         "Benoit Crouzit",
         "Sylwann Rodzko"
       ],
-      "jA": "TBD",
+      "jA": "Black",
       "jB": "TBD"
     },
     {
@@ -1971,17 +2075,17 @@ window.CALCUP = {
       "court": 1,
       "division": "W",
       "group": "W",
-      "teamA": "tbd-w1",
-      "teamB": "tbd-w3",
+      "teamA": "ch-w",
+      "teamB": "socal-w",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Halina Lehto / Azadeh Ahmadi",
+      "refs": "Teodora Bosonea / Keira Hopkinson",
       "table": [
         "Omar Bentahar",
         "Ta-Wei Tu"
       ],
-      "jA": "TBD",
+      "jA": "White",
       "jB": "TBD"
     },
     {
@@ -1991,17 +2095,17 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "A",
-      "teamA": "tbd-a1",
-      "teamB": "tbd-a3",
+      "teamA": "ch-orange",
+      "teamB": "seattle",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Anastasia Bohoiavlenska / Cristina Molina Hidalgo",
+      "refs": "Mathilde Cournil / Loriane Lamour",
       "table": [
         "Bocheng Yu"
       ],
-      "jA": "TBD",
-      "jB": "TBD"
+      "jA": "White",
+      "jB": "Green"
     },
     {
       "no": 9,
@@ -2010,18 +2114,18 @@ window.CALCUP = {
       "court": 1,
       "division": "W",
       "group": "W",
-      "teamA": "tbd-w2",
-      "teamB": "tbd-w4",
+      "teamA": "sd-w",
+      "teamB": "army-w",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Ezekiel McClintock / Paulo Barr-Gutierrez",
+      "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [
         "Bocheng Yu",
         "Jacqueline  Sandoval"
       ],
-      "jA": "TBD",
-      "jB": "TBD"
+      "jA": "Blue",
+      "jB": "Black"
     },
     {
       "no": 10,
@@ -2030,18 +2134,18 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "B",
-      "teamA": "tbd-b1",
-      "teamB": "tbd-b3",
+      "teamA": "ch-blue",
+      "teamB": "army-m",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Referee 9 (TBD) / Referee 10 (TBD)",
+      "refs": "Halina Lehto / Azadeh Ahmadi",
       "table": [
         "Bocheng Yu",
         "Omar Bentahar"
       ],
-      "jA": "TBD",
-      "jB": "TBD"
+      "jA": "White",
+      "jB": "Black"
     },
     {
       "no": 11,
@@ -2050,18 +2154,18 @@ window.CALCUP = {
       "court": 1,
       "division": "W",
       "group": "W",
-      "teamA": "tbd-w1",
-      "teamB": "tbd-w4",
+      "teamA": "ch-w",
+      "teamB": "army-w",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Referee 1 (TBD) / Referee 2 (TBD)",
+      "refs": "Teodora Bosonea / Keira Hopkinson",
       "table": [
         "Ezekiel McClintock",
         "Marine Dunoguier"
       ],
-      "jA": "TBD",
-      "jB": "TBD"
+      "jA": "White",
+      "jB": "Black"
     },
     {
       "no": 12,
@@ -2070,17 +2174,17 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "A",
-      "teamA": "tbd-a2",
-      "teamB": "tbd-a4",
+      "teamA": "lathc",
+      "teamB": "men-7",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Halina Lehto / Azadeh Ahmadi",
+      "refs": "Mathilde Cournil / Loriane Lamour",
       "table": [
         "Marine Dunoguier",
         "Natacha Crooks"
       ],
-      "jA": "TBD",
+      "jA": "Blue",
       "jB": "TBD"
     },
     {
@@ -2090,17 +2194,17 @@ window.CALCUP = {
       "court": 1,
       "division": "W",
       "group": "W",
-      "teamA": "tbd-w2",
-      "teamB": "tbd-w3",
+      "teamA": "sd-w",
+      "teamB": "socal-w",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Anastasia Bohoiavlenska / Cristina Molina Hidalgo",
+      "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [
         "Jan Kaiser",
         "Anais Chretien"
       ],
-      "jA": "TBD",
+      "jA": "Blue",
       "jB": "TBD"
     },
     {
@@ -2110,17 +2214,17 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "B",
-      "teamA": "tbd-b2",
-      "teamB": "tbd-b4",
+      "teamA": "sd-m",
+      "teamB": "men-8",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Ezekiel McClintock / Paulo Barr-Gutierrez",
+      "refs": "Halina Lehto / Azadeh Ahmadi",
       "table": [
         "Marine Dunoguier",
         "Natacha Crooks"
       ],
-      "jA": "TBD",
+      "jA": "Blue",
       "jB": "TBD"
     },
     {
@@ -2130,17 +2234,17 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "A",
-      "teamA": "tbd-a1",
-      "teamB": "tbd-a4",
+      "teamA": "ch-orange",
+      "teamB": "men-7",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Referee 9 (TBD) / Referee 10 (TBD)",
+      "refs": "Teodora Bosonea / Keira Hopkinson",
       "table": [
         "Alexander Ly",
         "Ta-Wei Tu"
       ],
-      "jA": "TBD",
+      "jA": "White",
       "jB": "TBD"
     },
     {
@@ -2150,17 +2254,17 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "B",
-      "teamA": "tbd-b1",
-      "teamB": "tbd-b4",
+      "teamA": "ch-blue",
+      "teamB": "men-8",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Referee 1 (TBD) / Referee 2 (TBD)",
+      "refs": "Mathilde Cournil / Loriane Lamour",
       "table": [
         "Omar Bentahar",
         "Raphael Renault"
       ],
-      "jA": "TBD",
+      "jA": "White",
       "jB": "TBD"
     },
     {
@@ -2170,18 +2274,18 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "A",
-      "teamA": "tbd-a2",
-      "teamB": "tbd-a3",
+      "teamA": "lathc",
+      "teamB": "seattle",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Halina Lehto / Azadeh Ahmadi",
+      "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [
         "Raphael Renault",
         "Yogev Keidar"
       ],
-      "jA": "TBD",
-      "jB": "TBD"
+      "jA": "Blue",
+      "jB": "Green"
     },
     {
       "no": 18,
@@ -2190,18 +2294,18 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "B",
-      "teamA": "tbd-b2",
-      "teamB": "tbd-b3",
+      "teamA": "sd-m",
+      "teamB": "army-m",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Anastasia Bohoiavlenska / Cristina Molina Hidalgo",
+      "refs": "Halina Lehto / Azadeh Ahmadi",
       "table": [
         "Raphael Renault",
         "Natacha Crooks"
       ],
-      "jA": "TBD",
-      "jB": "TBD"
+      "jA": "Blue",
+      "jB": "Black"
     },
     {
       "no": 19,
@@ -2215,7 +2319,7 @@ window.CALCUP = {
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Ezekiel McClintock / Paulo Barr-Gutierrez",
+      "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [
         "Omar Bentahar",
         "Natacha Crooks"
@@ -2235,7 +2339,7 @@ window.CALCUP = {
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Referee 9 (TBD) / Referee 10 (TBD)",
+      "refs": "Teodora Bosonea / Keira Hopkinson",
       "table": [
         "Omar Bentahar",
         "Natacha Crooks"
@@ -2255,7 +2359,7 @@ window.CALCUP = {
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Referee 1 (TBD) / Referee 2 (TBD)",
+      "refs": "Halina Lehto / Azadeh Ahmadi",
       "table": [
         "Jackson Blackwell",
         "Carmen Anguiano"
@@ -2275,7 +2379,7 @@ window.CALCUP = {
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Halina Lehto / Azadeh Ahmadi",
+      "refs": "Mathilde Cournil / Loriane Lamour",
       "table": [
         "Johanna Rydefalk",
         "Angelica Palmi"
@@ -2295,7 +2399,7 @@ window.CALCUP = {
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "(assign manually)",
+      "refs": "Teodora Bosonea / Keira Hopkinson",
       "table": [
         "Casey Swezey",
         "Marine Dunoguier"
@@ -2315,7 +2419,7 @@ window.CALCUP = {
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "(assign manually)",
+      "refs": "Mathilde Cournil / Loriane Lamour",
       "table": [
         "Johanna Rydefalk"
       ],
@@ -2326,138 +2430,128 @@ window.CALCUP = {
   "standings": {
     "A": [
       {
-        "id": "boston",
-        "name": "Boston TH",
-        "group": "A",
-        "pts": 6,
-        "gf": 25,
-        "ga": 22,
-        "gd": 3,
-        "rank": 1
-      },
-      {
         "id": "lathc",
         "name": "LATHC",
         "group": "A",
-        "pts": 4,
-        "gf": 32,
-        "ga": 31,
-        "gd": 1,
-        "rank": 2
-      },
-      {
-        "id": "seattle",
-        "name": "Seattle",
-        "group": "A",
-        "pts": 2,
-        "gf": 30,
-        "ga": 31,
-        "gd": -1,
-        "rank": 3
+        "pts": 0,
+        "gf": 0,
+        "ga": 0,
+        "gd": 0,
+        "rank": 1
       },
       {
         "id": "ch-orange",
         "name": "Calheat",
         "group": "A",
         "pts": 0,
-        "gf": 29,
-        "ga": 32,
-        "gd": -3,
+        "gf": 0,
+        "ga": 0,
+        "gd": 0,
+        "rank": 2
+      },
+      {
+        "id": "seattle",
+        "name": "Seattle",
+        "group": "A",
+        "pts": 0,
+        "gf": 0,
+        "ga": 0,
+        "gd": 0,
+        "rank": 3
+      },
+      {
+        "id": "men-7",
+        "name": "Men Team 7",
+        "group": "A",
+        "pts": 0,
+        "gf": 0,
+        "ga": 0,
+        "gd": 0,
         "rank": 4
       }
     ],
     "B": [
       {
-        "id": "denver",
-        "name": "Denver Wolves",
-        "group": "B",
-        "pts": 6,
-        "gf": 31,
-        "ga": 28,
-        "gd": 3,
-        "rank": 1
-      },
-      {
         "id": "sd-m",
         "name": "San Diego M",
         "group": "B",
-        "pts": 4,
-        "gf": 36,
-        "ga": 35,
-        "gd": 1,
-        "rank": 2
+        "pts": 0,
+        "gf": 0,
+        "ga": 0,
+        "gd": 0,
+        "rank": 1
       },
       {
         "id": "ch-blue",
         "name": "Calheat U21",
         "group": "B",
-        "pts": 2,
-        "gf": 34,
-        "ga": 35,
-        "gd": -1,
-        "rank": 3
+        "pts": 0,
+        "gf": 0,
+        "ga": 0,
+        "gd": 0,
+        "rank": 2
       },
       {
         "id": "army-m",
         "name": "West Point - Army M",
         "group": "B",
         "pts": 0,
-        "gf": 35,
-        "ga": 38,
-        "gd": -3,
+        "gf": 0,
+        "ga": 0,
+        "gd": 0,
+        "rank": 3
+      },
+      {
+        "id": "men-8",
+        "name": "Men Team 8",
+        "group": "B",
+        "pts": 0,
+        "gf": 0,
+        "ga": 0,
+        "gd": 0,
         "rank": 4
       }
     ],
     "W": [
       {
-        "id": "ch-w",
-        "name": "Calheat W",
-        "group": "W",
-        "pts": 8,
-        "gf": 35,
-        "ga": 31,
-        "gd": 4,
-        "rank": 1
-      },
-      {
-        "id": "massif",
-        "name": "Massif SLC",
-        "group": "W",
-        "pts": 6,
-        "gf": 47,
-        "ga": 45,
-        "gd": 2,
-        "rank": 2
-      },
-      {
-        "id": "nyc",
-        "name": "NYC",
-        "group": "W",
-        "pts": 4,
-        "gf": 52,
-        "ga": 52,
-        "gd": 0,
-        "rank": 3
-      },
-      {
         "id": "sd-w",
         "name": "San Diego W",
         "group": "W",
-        "pts": 2,
-        "gf": 51,
-        "ga": 53,
-        "gd": -2,
-        "rank": 4
+        "pts": 0,
+        "gf": 0,
+        "ga": 0,
+        "gd": 0,
+        "rank": 1
+      },
+      {
+        "id": "ch-w",
+        "name": "Calheat W",
+        "group": "W",
+        "pts": 0,
+        "gf": 0,
+        "ga": 0,
+        "gd": 0,
+        "rank": 2
       },
       {
         "id": "army-w",
         "name": "West Point - Army W",
         "group": "W",
         "pts": 0,
-        "gf": 47,
-        "ga": 51,
-        "gd": -4,
-        "rank": 5
+        "gf": 0,
+        "ga": 0,
+        "gd": 0,
+        "rank": 3
+      },
+      {
+        "id": "socal-w",
+        "name": "SoCal W",
+        "group": "W",
+        "pts": 0,
+        "gf": 0,
+        "ga": 0,
+        "gd": 0,
+        "rank": 4
       }
     ]
   },
@@ -2630,6 +2724,30 @@ window.CALCUP = {
       "jersey": {
         "home": "Black",
         "away": "Gold"
+      }
+    },
+    {
+      "id": "socal-w",
+      "name": "SoCal W",
+      "jersey": {
+        "home": "TBD",
+        "away": "TBD"
+      }
+    },
+    {
+      "id": "men-7",
+      "name": "Men Team 7",
+      "jersey": {
+        "home": "TBD",
+        "away": "TBD"
+      }
+    },
+    {
+      "id": "men-8",
+      "name": "Men Team 8",
+      "jersey": {
+        "home": "TBD",
+        "away": "TBD"
       }
     }
   ]
