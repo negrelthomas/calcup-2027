@@ -88,7 +88,7 @@ export const TECH_DOC = {
   url: "assets/docs/CalCup_2027_Technical_Document.pdf",
   title: "2027 California Cup technical document"
 };
-export const techDocVersion = () => process.env.TECH_DOC_VERSION || "v2 (Dec 2026)";
+export const techDocVersion = () => process.env.TECH_DOC_VERSION || "v3 (Dec 2026)";
 // Deadline: court time of the first game of the tournament (from Games Schedule), or env ACK_DEADLINE.
 export function ackDeadlineOf(roster) {
   const d = (roster && roster.rehearsal) ? roster.firstGame : (process.env.ACK_DEADLINE || (roster && roster.firstGame));

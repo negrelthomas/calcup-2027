@@ -1,5 +1,5 @@
 import * as M from "./mapper.mjs";
-const TEAMS = ["Calheat","LATHC","Seattle","Men Team 7","Calheat U21","San Diego M",
+const TEAMS = ["Calheat","LATHC","Seattle","Denver Wolves","Calheat U21","San Diego M",
   "West Point - Army M","Men Team 8","Calheat W","San Diego W","SoCal W","West Point - Army W"];
 function teamsSheet(names){
   const rows=[["junk"],["TeamID","Short Name","Division","Group Code","Jersey Color Home","Jersey Color Away"]];

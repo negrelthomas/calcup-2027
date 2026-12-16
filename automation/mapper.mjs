@@ -5,8 +5,8 @@ const TEAM_ID = {
   "Denver Wolves":"denver","San Diego M":"sd-m","Calheat U21":"ch-blue","West Point - Army M":"army-m",
   "Calheat W":"ch-w","Massif SLC":"massif","NYC":"nyc","San Diego W":"sd-w","West Point - Army W":"army-w",
   "SoCal W":"socal-w",
-  // Placeholders for the two open men's slots (8M+4W). Rename or drop once the real teams register.
-  "Men Team 7":"men-7","Men Team 8":"men-8"
+  // Placeholder for the last open men's slot (8M+4W). Drop once the real team registers.
+  "Men Team 8":"men-8"
 };
 // Field size of the active format (8 men + 4 women). Change here if the format changes.
 const EXPECTED_TEAMS = 12;
