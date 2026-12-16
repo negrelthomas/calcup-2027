@@ -17,6 +17,19 @@ window.CALCUP = {
   },
   "teams": [
     {
+      "id": "denver",
+      "name": "Denver Wolves",
+      "city": "",
+      "division": "M",
+      "group": "A",
+      "logo": "",
+      "jersey": null,
+      "jerseyKit": {
+        "home": "Black",
+        "away": "White"
+      }
+    },
+    {
       "id": "lathc",
       "name": "LATHC",
       "city": "",
@@ -98,19 +111,6 @@ window.CALCUP = {
       "jerseyKit": {
         "home": "Black",
         "away": "Gold"
-      }
-    },
-    {
-      "id": "men-7",
-      "name": "Men Team 7",
-      "city": "",
-      "division": "M",
-      "group": "A",
-      "logo": "",
-      "jersey": null,
-      "jerseyKit": {
-        "home": "TBD",
-        "away": "TBD"
       }
     },
     {
@@ -2036,7 +2036,7 @@ window.CALCUP = {
       "division": "M",
       "group": "A",
       "teamA": "seattle",
-      "teamB": "men-7",
+      "teamB": "denver",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2046,7 +2046,7 @@ window.CALCUP = {
         "Anais Chretien"
       ],
       "jA": "Green",
-      "jB": "TBD"
+      "jB": "Black"
     },
     {
       "no": 6,
@@ -2175,7 +2175,7 @@ window.CALCUP = {
       "division": "M",
       "group": "A",
       "teamA": "lathc",
-      "teamB": "men-7",
+      "teamB": "denver",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2185,7 +2185,7 @@ window.CALCUP = {
         "Natacha Crooks"
       ],
       "jA": "Blue",
-      "jB": "TBD"
+      "jB": "Black"
     },
     {
       "no": 13,
@@ -2235,7 +2235,7 @@ window.CALCUP = {
       "division": "M",
       "group": "A",
       "teamA": "ch-orange",
-      "teamB": "men-7",
+      "teamB": "denver",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2245,7 +2245,7 @@ window.CALCUP = {
         "Ta-Wei Tu"
       ],
       "jA": "White",
-      "jB": "TBD"
+      "jB": "Black"
     },
     {
       "no": 16,
@@ -2430,6 +2430,16 @@ window.CALCUP = {
   "standings": {
     "A": [
       {
+        "id": "denver",
+        "name": "Denver Wolves",
+        "group": "A",
+        "pts": 0,
+        "gf": 0,
+        "ga": 0,
+        "gd": 0,
+        "rank": 1
+      },
+      {
         "id": "lathc",
         "name": "LATHC",
         "group": "A",
@@ -2437,7 +2447,7 @@ window.CALCUP = {
         "gf": 0,
         "ga": 0,
         "gd": 0,
-        "rank": 1
+        "rank": 2
       },
       {
         "id": "ch-orange",
@@ -2447,21 +2457,11 @@ window.CALCUP = {
         "gf": 0,
         "ga": 0,
         "gd": 0,
-        "rank": 2
+        "rank": 3
       },
       {
         "id": "seattle",
         "name": "Seattle",
-        "group": "A",
-        "pts": 0,
-        "gf": 0,
-        "ga": 0,
-        "gd": 0,
-        "rank": 3
-      },
-      {
-        "id": "men-7",
-        "name": "Men Team 7",
         "group": "A",
         "pts": 0,
         "gf": 0,
@@ -2564,6 +2564,11 @@ window.CALCUP = {
       {
         "name": "Army West Point",
         "logo": "army-m",
+        "host": false
+      },
+      {
+        "name": "Denver Wolves",
+        "logo": "denver",
         "host": false
       },
       {
@@ -2729,14 +2734,6 @@ window.CALCUP = {
     {
       "id": "socal-w",
       "name": "SoCal W",
-      "jersey": {
-        "home": "TBD",
-        "away": "TBD"
-      }
-    },
-    {
-      "id": "men-7",
-      "name": "Men Team 7",
       "jersey": {
         "home": "TBD",
         "away": "TBD"
