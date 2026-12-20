@@ -413,3 +413,65 @@ export function mapVoting(sheets, teams){
     teams:Object.keys(teamName).map(id=>({id,name:teamName[id],div:teamDiv[id]})), registeredTeams:(teams||[]).map(t=>t.id), missingEmail:missing, sheetOrder };
   return { public:pub, private:priv };
 }
+
+// ===== Team rosters submitted on the site (roster.html) =====
+// Teams Master -> team list and contact emails pushed to the roster function, so team contacts
+// can sign in before any roster exists.
+export function mapRosterTeams(sheets){
+  const rows=sheets["Teams Master"]; const {r,idx}=findHeader(rows,["TeamID","Short Name","Division","Group Code"]);
+  const out=[];
+  for(let i=r+1;i<rows.length;i++){ const row=rows[i]||[];
+    const short=String(val(row,idx,"Short Name")||"").trim(); const id=idOf(short); if(!id) continue;
+    const name=String(val(row,idx,"Team Name")||short).trim();
+    const raw=String(val(row,idx,"Contact Email")||"");
+    const contacts=raw.split(/[,;\s]+/).map(x=>x.replace(/^.*</,"").replace(/>.*$/,"").trim().toLowerCase()).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+    out.push({ id, name, short, div:String(val(row,idx,"Division")||"").trim().toUpperCase().startsWith("W")?"W":"M",
+      contactName:String(val(row,idx,"Contact Name")||"").trim(), contacts });
+  }
+  return out;
+}
+
+// Puts accepted site rosters into the Rosters Master rows held in memory (so data.js, the
+// scoring app and the voter list use them) and returns the cell blocks to write back to the
+// workbook. Only input columns are touched: Jersey, First Name, Last Name, Position, WhatsApp,
+// Email. Team, Type and Role are formulas in the workbook and are never written.
+// live = { teamId: { version, written, players:[{n,first,last,pos}], officials:[{role,first,last,email,phone}] } }
+export function mergeSiteRosters(sheets, live){
+  const rows=sheets["Rosters Master"]; const res={ merged:[], writes:[], warnings:[] };
+  if(!rows||!rows.length||!live) return res;
+  let hdr; try{ hdr=findHeader(rows,["Team","Type","First Name","Last Name"]); }catch(e){ res.warnings.push("Rosters Master header not found, site rosters not merged"); return res; }
+  const {r,idx}=hdr; const roleCol=idx["Role / Official"]!=null?"Role / Official":"Role";
+  const need=["Jersey","First Name","Last Name","Position","WhatsApp","Email"];
+  const missing=need.filter(n=>idx[n]==null); if(missing.length){ res.warnings.push("Rosters Master columns missing: "+missing.join(", ")); return res; }
+  const set=(row,name,v)=>{ row[idx[name]]=v; };
+  Object.keys(live).forEach(id=>{
+    const L=live[id]; const block=[];
+    for(let i=r+1;i<rows.length;i++){ if(idOf(val(rows[i]||[],idx,"Team"))===id) block.push(i); }
+    if(!block.length){ res.warnings.push("No Rosters Master rows for team "+id+": site roster kept on the site only"); return; }
+    const playerRows=block.filter(i=>String(val(rows[i],idx,"Type")||"").trim().toLowerCase()==="player");
+    if(L.players.length>playerRows.length) res.warnings.push(id+": "+L.players.length+" players but only "+playerRows.length+" player rows in Rosters Master");
+    playerRows.forEach((i,k)=>{ const p=L.players[k]; const row=rows[i]=(rows[i]||[]).slice();
+      while(row.length<=Math.max(...need.map(n=>idx[n]))) row.push(null);
+      set(row,"Jersey",p?p.n:""); set(row,"First Name",p?p.first:""); set(row,"Last Name",p?p.last:""); set(row,"Position",p?p.pos:""); set(row,"Email","");
+    });
+    ["A","B","C","D"].forEach(role=>{
+      const i=block.find(j=>String(val(rows[j],idx,roleCol)||"").trim().toLowerCase()==="official "+role.toLowerCase()); if(i==null) return;
+      const o=(L.officials||[]).find(x=>x.role===role); const row=rows[i]=(rows[i]||[]).slice();
+      while(row.length<=Math.max(...need.map(n=>idx[n]))) row.push(null);
+      set(row,"Jersey",""); set(row,"Position",""); set(row,"First Name",o?o.first:""); set(row,"Last Name",o?o.last:""); set(row,"Email",o?o.email||"":""); set(row,"WhatsApp",o?o.phone||"":"");
+    });
+    res.merged.push(id);
+    if(L.version!==L.written){
+      const lo=Math.min(...block), hi=Math.max(...block);
+      const span=(a,b)=>{ const c0=Math.min(idx[a],idx[b]), c1=Math.max(idx[a],idx[b]);
+        return { c0, c1, values: rows.slice(lo,hi+1).map(row=>{ const out=[]; for(let c=c0;c<=c1;c++){ const v=(row||[])[c]; out.push(v==null?"":v); } return out; }) }; };
+      // Two rectangles: Jersey..Position and WhatsApp..Email. Both must hold input columns only.
+      const a=span("Jersey","Position"), b=span("WhatsApp","Email");
+      const inputs=new Set(need.map(n=>idx[n]));
+      const ok=[a,b].every(s=>{ for(let c=s.c0;c<=s.c1;c++) if(!inputs.has(c)) return false; return true; });
+      if(!ok){ res.warnings.push("Rosters Master input columns are not side by side; workbook write skipped for "+id); return; }
+      res.writes.push({ id, version:L.version, r0:lo, r1:hi, rects:[a,b] });
+    }
+  });
+  return res;
+}

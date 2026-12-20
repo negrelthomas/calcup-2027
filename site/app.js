@@ -7,7 +7,7 @@
      false = full site back on. Nothing else to change. */
   var PREVIEW_MODE = true;
   var QUIZ_LIVE = true; // referee quiz and flashcards open while the rest of the site is in preview (practice board until the first game)
-  var LIVE_PAGES = ["refquiz.html", "handball-referee-flashcards.html", "donors.html", "concession.html", "raffle.html", "physio.html", "registered.html", "toolkit.html", "vote-admin.html", "refquiz-admin.html", "referees.html", "history.html", "info.html", "live.html", "privacy.html"];
+  var LIVE_PAGES = ["refquiz.html", "handball-referee-flashcards.html", "donors.html", "concession.html", "raffle.html", "physio.html", "registered.html", "toolkit.html", "vote-admin.html", "roster.html", "roster-admin.html", "refquiz-admin.html", "referees.html", "history.html", "info.html", "live.html", "privacy.html"];
 
   var D = window.CALCUP || {};
   var M = D.meta || {};
@@ -753,7 +753,7 @@
   // each round, times each question and scores it. This page only shows questions and sends picks.
   // Leaderboard: players who verified their email and declared they are not a certified referee.
   var QAPI="/.netlify/functions/refquiz", QTOK="calcup_quiz_tok";
-  var QUIZ_PRIZE='<b>Dylan Nahi&rsquo;s France national team jersey</b>'; // one place to change the prize wording
+  var QUIZ_PRIZE='<b>Dylan Nahi&rsquo;s game-worn France jersey from EHF EURO 2026</b>'; // one place to change the prize wording
   function qEsc(x){ return String(x==null?"":x).replace(/[<>&"]/g,function(c){return {'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c];}); }
   function qMs(ms){ if(ms==null||isNaN(ms))return "&mdash;"; var s=ms/1000,m=Math.floor(s/60),sec=Math.floor(s%60),t=Math.floor((s*10)%10); return m+":"+("0"+sec).slice(-2)+"."+t; }
   // Sign in in progress (email, so a phone that reloads the page while the player reads the code email
@@ -814,7 +814,7 @@
         '<p class="muted" style="max-width:520px;margin:0 auto 14px">'+ROUND+' questions &middot; <b>15 to 45 seconds each</b>, depending on length. Some questions have more than one correct answer. Questions from the IHF Catalogue of Rules Questions 2025.</p>'+
         '<div class="quiz-prize"><i class="ti ti-trophy"></i> Top the weekend leaderboard and win '+QUIZ_PRIZE+'.'+
           '<div class="quiz-prize-pics"><img class="zoomable" src="assets/photos/donors/nahi-jersey-front.jpg" alt="Dylan Nahi\'s white France jersey, number 31, front" loading="lazy"><img class="zoomable" src="assets/photos/donors/nahi-jersey-back.jpg" alt="Dylan Nahi\'s white France jersey, Nahi 31, back" loading="lazy"></div>'+
-          '<div class="quiz-prize-cap">Dylan Nahi&rsquo;s white number 31 France jersey, donated by Guillaume Gille. Tap a photo to enlarge. <a href="donors.html#gille">See all donated jerseys &rarr;</a></div></div>'+
+          '<div class="quiz-prize-cap">The white number 31 France jersey Dylan Nahi wore at EHF EURO 2026, donated by Guillaume Gille. Tap a photo to enlarge. <a href="donors.html#gille">See all donated jerseys &rarr;</a></div></div>'+
         '<div id="qclosed"></div><div id="qwho"></div>'+
         '<div class="quiz-lb-wrap" id="qlb"><div class="quiz-lb-h">Weekend leaderboard</div><div class="muted" style="font-size:13px;text-align:center">Loading&hellip;</div></div>'+
         '<div id="qrules"></div></div>';
@@ -1017,7 +1017,7 @@
 
     // Shared "you think you can ref?" ribbon — one source of truth for every page.
     var _rbt = document.querySelector(".refbar .refbar-txt");
-    if (_rbt) _rbt.innerHTML = '<i class="ti ti-flag"></i> <b>You think you can ref?</b> Timed rules quiz. Top the weekend board and win <b>Dylan Nahi&rsquo;s France jersey</b>.';
+    if (_rbt) _rbt.innerHTML = '<i class="ti ti-flag"></i> <b>You think you can ref?</b> Timed rules quiz. Top the weekend board and win <b>Dylan Nahi&rsquo;s game-worn France jersey</b>.';
 
     // Preview gate — see PREVIEW_MODE switch at the top of this file.
     // Organizers can test the quiz before launch with refquiz.html?preview=quiz (not linked anywhere).

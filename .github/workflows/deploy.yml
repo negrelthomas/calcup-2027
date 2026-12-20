@@ -37,6 +37,8 @@ jobs:
           # MVP/MVG voting: push the private voter list to the voting function (skipped if the secret is not set)
           VOTE_SYNC_URL: https://calcup-2027.netlify.app/.netlify/functions/vote
           VOTE_SYNC_TOKEN: ${{ secrets.VOTE_SYNC_TOKEN }}
+          # Team rosters submitted on the site: contacts pushed, accepted rosters merged and written to Rosters Master
+          ROSTER_URL: https://calcup-2027.netlify.app/.netlify/functions/roster
         run: node generate.mjs
       - name: Commit refreshed data.js (push auto-triggers Netlify)
         run: |

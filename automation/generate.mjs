@@ -48,6 +48,34 @@ async function syncVoters(voting){
     if(voting.private.missingEmail.length) console.warn("VOTERS WITHOUT EMAIL (cannot sign in): "+voting.private.missingEmail.join(", "));
   }catch(e){ console.warn("Voter sync error: "+e.message); }
 }
+async function siteRosters(sheets){
+  const url=process.env.ROSTER_URL, tok=process.env.VOTE_SYNC_TOKEN;
+  if(!url||!tok){ console.log("Roster sync skipped (no ROSTER_URL / VOTE_SYNC_TOKEN)."); return; }
+  const call=async(op,body)=>{ const r=await fetch(url+(url.indexOf("?")<0?"?":"&")+"op="+op,{method:body?"POST":"GET",
+    headers:{"Content-Type":"application/json","x-sync-token":tok},body:body?JSON.stringify(body):undefined});
+    const t=await r.text(); if(!r.ok) throw new Error(op+" "+r.status+" "+t.slice(0,200)); return JSON.parse(t); };
+  try{ const teams=M.mapRosterTeams(sheets); const r=await call("sync",{teams}); console.log("Roster teams sync ok: "+r.teams+" teams");
+    const none=teams.filter(t=>!t.contacts.length).map(t=>t.short); if(none.length) console.warn("Teams with no contact email (add one on roster-admin.html): "+none.join(", ")); }
+  catch(e){ console.warn("Roster teams sync failed: "+e.message); }
+  let live=null;
+  try{ live=(await call("export")).rosters; }catch(e){ console.warn("Roster export failed, workbook rosters used as they are: "+e.message); return; }
+  if(!live||!Object.keys(live).length){ console.log("No site rosters yet."); return; }
+  const res=M.mergeSiteRosters(sheets, live);
+  res.warnings.forEach(w=>console.warn("Roster: "+w));
+  console.log("Site rosters merged: "+(res.merged.join(", ")||"none"));
+  if(!res.writes.length){ console.log("Rosters Master already up to date."); return; }
+  if(process.argv.indexOf("--local")>=0){ console.log("Local run: "+res.writes.length+" roster(s) would be written to the workbook."); return; }
+  try{
+    const {writeGraph}=await import("./graph.mjs");
+    const done={};
+    for(const w of res.writes){
+      await writeGraph(w.rects.map(x=>({ sheet:"Rosters Master", r0:w.r0, r1:w.r1, c0:x.c0, c1:x.c1, values:x.values })));
+      done[w.id]=w.version;
+    }
+    await call("written",{versions:done});
+    console.log("Rosters written to the workbook: "+Object.keys(done).join(", "));
+  }catch(e){ console.warn("ROSTER WORKBOOK WRITE FAILED (site and data.js still use the site rosters): "+e.message); }
+}
 async function getSheets(names){
   const li=process.argv.indexOf("--local");
   if(li>=0){ const {readLocal}=await import("./readLocal.mjs"); return readLocal(process.argv[li+1],names); }
@@ -66,6 +94,10 @@ async function getSheets(names){
   // Registration list for the public "Registered teams" page. Optional tab, same safety as rosters.
   try{ Object.assign(sheets, await getSheets(["Registration 2027"])); }
   catch(e){ console.warn("Registration 2027 not read, keeping existing registration list:", e.message); }
+  // Team rosters submitted on the site (roster.html): push the team contacts so they can sign in,
+  // merge accepted rosters into Rosters Master (in memory, before anything is mapped) and write
+  // them back to the workbook. Never blocks the deploy.
+  await siteRosters(sheets);
   const model={
     teams: M.mapTeams(sheets), games: M.mapGames(sheets),
     standings: M.mapStandings(sheets), scorers: M.mapScorers(sheets), referees: M.mapReferees(sheets),

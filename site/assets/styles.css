@@ -954,3 +954,81 @@ table.lb tr.me td{background:var(--orange-tint)}
 .lc-tlb b.lc-ev-goal{color:var(--green)}
 .lc-2mb{border:1.5px solid var(--red);border-radius:4px;padding:0 3px;font-size:10.5px;line-height:15px;flex:none;margin-top:1px}
 .lc-tlg>div>span{color:var(--ink);font-weight:700}
+
+/* ===== Team rosters (roster.html, roster-admin.html) ===== */
+.btn-ok{background:var(--green);color:#fff}
+.btn-ok:hover{background:#13866a;text-decoration:none}
+.btn:disabled{opacity:.75;cursor:progress}
+.rs-spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:rs-spin .8s linear infinite;vertical-align:-2px}
+@keyframes rs-spin{to{transform:rotate(360deg)}}
+.rs-page{padding-bottom:30px}
+.rs-small{font-size:13px}
+.rs-team{margin:14px 0 8px;font-size:22px}
+.rs-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 2px}
+.rs-tab{font:inherit;font-size:14px;font-weight:600;padding:8px 14px;border-radius:20px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.rs-tab.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.rs-status{display:flex;gap:10px;align-items:flex-start;border-radius:10px;padding:11px 14px;font-size:14px;margin:6px 0 12px;border:1px solid var(--line);background:#fff}
+.rs-status>i{font-size:20px;line-height:1.2}
+.rs-status.ok{border-color:#BFE3D6;background:#EEF8F4}.rs-status.ok>i{color:var(--green)}
+.rs-status.pend{border-color:var(--orange);background:var(--orange-tint)}.rs-status.pend>i{color:var(--orange-dark)}
+.rs-status.miss,.rs-status.bad{border-color:#EBC4C4;background:#FBF0F0}.rs-status.miss>i,.rs-status.bad>i{color:var(--red)}
+.rs-status .btn{margin-top:8px}
+.btn.rs-sm{padding:7px 12px;font-size:13px}
+.rs-prefill{margin-bottom:14px;border-color:var(--orange)}
+.rs-upl{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.rs-filebtn,.rs-btn2{background:var(--navy);color:#fff}
+.rs-filebtn:hover,.rs-btn2:hover{background:#1B3A5B;text-decoration:none}
+.rs-paste summary{cursor:pointer;font-size:14px;font-weight:600;margin:6px 0}
+.rs-paste textarea{width:100%;font:inherit;font-size:14px;padding:10px;border:1px solid #cfd8e2;border-radius:8px;margin:6px 0}
+.rs-edhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 8px}
+.rs-edhead h3{margin:0;font-size:16px;display:flex;gap:8px;align-items:center}
+.rs-edhead h3 i{color:var(--orange-dark)}
+.rs-count{font-size:12px;font-weight:700;background:#F8E1E1;color:var(--red);border-radius:20px;padding:2px 9px}
+.rs-count.ok{background:#DDF2EA;color:var(--green)}
+.rs-plist,.rs-olist{display:grid;gap:6px;margin-bottom:16px}
+.rs-prow{display:grid;grid-template-columns:24px 64px 1fr 1fr 170px 34px;gap:6px;align-items:center}
+.rs-orow{display:grid;grid-template-columns:24px 1fr 1fr 1.3fr 1fr 96px;gap:6px;align-items:center}
+.rs-prow input,.rs-prow select,.rs-orow input{font:inherit;font-size:14px;color:var(--ink);padding:8px 9px;border:1px solid #cfd8e2;border-radius:8px;background:#fff;min-width:0;width:100%}
+.rs-prow .rs-n{text-align:center}
+.rs-bad{border-color:var(--red)!important;background:#FFF7F7!important}
+.rs-ln{font-size:12px;font-weight:700;color:var(--muted);text-align:center}
+.rs-orole{font-size:12px;color:var(--muted)}
+.rs-clear{border:0;background:none;color:#9AA9B8;cursor:pointer;font-size:16px;padding:4px}
+.rs-clear:hover{color:var(--red)}
+@media (max-width:720px){
+  .rs-prow{grid-template-columns:24px 56px 1fr 118px 30px;grid-template-areas:"l n f f x" ". p p s s"}
+  .rs-prow .rs-ln{grid-area:l}.rs-prow .rs-n{grid-area:n}.rs-prow .rs-first{grid-area:f}.rs-prow .rs-clear{grid-area:x}.rs-prow .rs-last{grid-area:p}.rs-prow .rs-pos{grid-area:s}
+  .rs-prow{padding-bottom:6px;border-bottom:1px solid var(--line)}
+  .rs-orow{grid-template-columns:24px 1fr 1fr;grid-template-areas:"l f s" ". e e" ". m r";padding-bottom:6px;border-bottom:1px solid var(--line)}
+  .rs-orow .rs-ln{grid-area:l}.rs-orow .rs-first{grid-area:f}.rs-orow .rs-last{grid-area:s}.rs-orow .rs-email{grid-area:e}.rs-orow .rs-phone{grid-area:m}.rs-orow .rs-orole{grid-area:r}
+}
+.rs-late{font-size:14px;color:var(--orange-dark)}
+.rs-actions{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+.rs-probs{margin:6px 0 0;padding-left:18px}
+.rs-flash{margin:-4px 0 10px}
+.rs-chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.rs-chip{font:inherit;font-size:13px;padding:6px 12px;border-radius:20px;border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--ink)}
+.rs-chip.on{border-color:var(--orange);background:var(--orange-tint)}
+.rs-atbl{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rs-ahead,.rs-arow{display:grid;grid-template-columns:2fr 1fr .7fr 1.6fr 1.1fr;gap:8px;padding:10px 14px;align-items:center;text-align:left}
+.rs-ahead{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;background:#F3F6F9}
+.rs-arow{width:100%;font:inherit;font-size:14px;color:var(--ink);background:#fff;border:0;border-top:1px solid var(--line);cursor:pointer}
+.rs-arow:hover,.rs-arow.on{background:#F8FAFC}
+.rs-arow .muted{font-size:12px}
+@media (max-width:720px){.rs-ahead{display:none}.rs-arow{grid-template-columns:1fr auto}.rs-arow>span:nth-child(3),.rs-arow>span:nth-child(4){display:none}}
+.rs-wb{font-size:12px;color:var(--muted);display:inline-flex;gap:4px;align-items:center}
+.rs-wb.ok{color:var(--green)}
+.rs-warn{color:var(--red)}
+.rs-apanel{border-top:1px solid var(--line);padding:12px 14px 16px;background:#FBFCFD}
+.rs-pclose{display:flex;justify-content:flex-end}
+.rs-x{width:30px;height:30px;border:0;border-radius:6px;background:#D42A2A;color:#fff;cursor:pointer;font-size:16px;display:inline-flex;align-items:center;justify-content:center}
+.rs-pendbox{border:1px solid var(--orange);background:var(--orange-tint);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.rs-pendbox h4{margin:0 0 6px;font-size:15px}
+.rs-diff{list-style:none;padding:0;margin:6px 0 10px;font-size:14px}
+.rs-diff .add{color:var(--green)}.rs-diff .del{color:var(--red);text-decoration:line-through}
+.rs-sec{border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 12px;margin:8px 0}
+.rs-sec summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0}
+.rs-sec .vt-row input{max-width:none}
+.rs-hist{font-size:13px;margin:6px 0;padding-left:18px}
+.rs-tbl{width:100%;border-collapse:collapse;font-size:14px}
+.rs-tbl td,.rs-tbl th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
