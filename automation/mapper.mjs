@@ -5,8 +5,8 @@ const TEAM_ID = {
   "Denver Wolves":"denver","San Diego M":"sd-m","Calheat U21":"ch-blue","West Point - Army M":"army-m",
   "Calheat W":"ch-w","Massif SLC":"massif","NYC":"nyc","San Diego W":"sd-w","West Point - Army W":"army-w",
   "SoCal W":"socal-w",
-  // Placeholder for the last open men's slot (8M+4W). Drop once the real team registers.
-  "Men Team 8":"men-8"
+  // Placeholder for the last open men's slot (8M+4W), shown as "M8" in the workbook since Dec 19, 2026. Drop once the real team registers.
+  "Men Team 8":"men-8", "M8":"men-8"
 };
 // Field size of the active format (8 men + 4 women). Change here if the format changes.
 const EXPECTED_TEAMS = 12;

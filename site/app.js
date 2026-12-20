@@ -26,7 +26,7 @@
     { href:"live.html",       nav:"Live stats",  tile:"Live game stats", icon:"chart",          primary:true },
     { href:"scorers.html",    nav:"Top scorers", tile:"Top scorers",  icon:"ti-run",             primary:true },
     { href:"teams.html",      nav:"Teams",       tile:"Teams",        icon:"ti-users",           primary:true },
-    { href:"referees.html",   nav:"Refereeing",  tile:"Refereeing",   icon:"whistle",            primary:true },
+    { href:"referees.html",   nav:"The Officials", tile:"The Officials",   icon:"whistle",            primary:true },
     { href:"info.html",       nav:"Info",        tile:"Visitor info", icon:"ti-map-pin",         primary:true },
     { href:"physio.html",     nav:"Physio",      tile:"Physio",       icon:"ti-stethoscope",     primary:true },
     { href:"concession.html", nav:"Concession",  tile:"Concession",   icon:"ti-bolt",            primary:true },
@@ -368,6 +368,10 @@
   // Federation logo under a pair: IHF for the French pair, USATH for US pairs, none for Canada (for now).
   function fedLogo(c){ var m={FRA:["ihf-logo.png","International Handball Federation"],USA:["usath-logo.png","USA Team Handball"]}; return m[c]?'<div class="rc-fed"><img src="assets/'+m[c][0]+'" alt="'+m[c][1]+'" title="'+m[c][1]+'" loading="lazy"></div>':''; }
   function flagFace(c){ var m={USA:"flag-us.png",FRA:"flag-fr.png",CAN:"flag-ca.png"}; return m[c]?'<img class="rp-flag" src="assets/'+m[c]+'" alt="'+c+'">':''; }
+  var TABLE_OFFICIALS = [
+    { name:"Wei Wang", country:"USA", role:"USATH certified timekeeper and scorekeeper",
+      bio:"Former goalkeeper for the Chinese national handball team, Wei later coached in Beijing and is now based in Georgia. She completed USA Team Handball's Indoor Handball Timekeeper and Scorekeeper certification in December 2026 and will work at the scoring table across the weekend, alongside the international and North American referees." }
+  ];
   function renderReferees(el){
     function refKey(s){ return String(s||"").toLowerCase().replace(/[^a-z]+/g," ").trim().split(" ").filter(Boolean).sort().join(""); }
     function isRealRef(s){ s=String(s||""); return !!s && !/tbd/i.test(s) && !/assign manually/i.test(s); }
@@ -395,6 +399,9 @@
         pairs.push({ real:false, names:["To be confirmed"], nums:[] });
       }
     });
+    // Table officials (timekeeper and scorekeeper) appear on their own card after the referee pairs.
+    // Bios come from what each official wrote to us; a portrait goes in assets/refs/<name-slug>.jpg.
+    TABLE_OFFICIALS.forEach(function(o){ pairs.push({ real:true, table:true, names:[o.name], nums:[], meta:{country:o.country,bio:o.bio}, role:o.role }); });
     // The roster is the reference: a pair named in the schedule but not on the roster is not shown.
     if(!pairs.length){ el.innerHTML='<div class="muted">Referee pairs will appear here once assignments are confirmed.</div>'; return; }
     var cards=pairs.map(function(p){
@@ -406,7 +413,8 @@
         return '<div class="ref-person"><div class="ref-ph"><div class="ref-portrait'+(p.real?'':' ref-tbd')+'"><span class="rp-init">'+init+'</span>'+photo+'</div>'+flagBadge(m.country)+'</div><div class="ref-name">'+n+'</div></div>';
       }).join("");
       var asg, bio;
-      if(p.real && p.nums.length){ var nums=p.nums.sort(function(a,b){return a-b;}).join(" · "); asg='Officiates '+p.nums.length+' game'+(p.nums.length>1?'s':'')+' · Game'+(p.nums.length>1?'s':'')+' '+nums; bio=m.bio; }
+      if(p.table){ asg=p.role; bio=m.bio; }
+      else if(p.real && p.nums.length){ var nums=p.nums.sort(function(a,b){return a-b;}).join(" · "); asg='Officiates '+p.nums.length+' game'+(p.nums.length>1?'s':'')+' · Game'+(p.nums.length>1?'s':'')+' '+nums; bio=m.bio; }
       else if(p.real){ asg='Game assignments follow with the schedule'; bio=m.bio; }
       else if(p.tba){ asg='Names to be announced'; bio=m.bio; }
       else { asg='Assignment to be confirmed'; bio='Referee pair to be confirmed.'; }
@@ -415,10 +423,10 @@
         '<div class="rc-assign">'+asg+'</div></div>';
     });
     el.innerHTML='<div class="ref-cf" id="refcf">'+
-      '<button class="rc-arrow rc-prev" aria-label="Previous pair">&#8249;</button>'+
+      '<button class="rc-arrow rc-prev" aria-label="Previous official">&#8249;</button>'+
       '<div class="rc-stage">'+cards.map(function(c,i){return '<div class="rc-slot" data-i="'+i+'">'+c+'</div>';}).join("")+'</div>'+
-      '<button class="rc-arrow rc-next" aria-label="Next pair">&#8250;</button>'+
-      '<div class="rc-dots">'+pairs.map(function(_,i){return '<button class="rc-dot" data-i="'+i+'" aria-label="Pair '+(i+1)+'"></button>';}).join("")+'</div></div>';
+      '<button class="rc-arrow rc-next" aria-label="Next official">&#8250;</button>'+
+      '<div class="rc-dots">'+pairs.map(function(_,i){return '<button class="rc-dot" data-i="'+i+'" aria-label="Official '+(i+1)+'"></button>';}).join("")+'</div></div>';
     setupRefCarousel(el.querySelector("#refcf"), pairs.length);
   }
   function setupRefCarousel(root,N){

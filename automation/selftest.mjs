@@ -1,6 +1,6 @@
 import * as M from "./mapper.mjs";
 const TEAMS = ["Calheat","LATHC","Seattle","Denver Wolves","Calheat U21","San Diego M",
-  "West Point - Army M","Men Team 8","Calheat W","San Diego W","SoCal W","West Point - Army W"];
+  "West Point - Army M","M8","Calheat W","San Diego W","SoCal W","West Point - Army W"];
 function teamsSheet(names){
   const rows=[["junk"],["TeamID","Short Name","Division","Group Code","Jersey Color Home","Jersey Color Away"]];
   names.forEach((n,i)=>rows.push(["T"+i,n,(i>=8?"W":"M"),(i%2?"B":"A"),"orange","white"]));
