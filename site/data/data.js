@@ -115,7 +115,7 @@ window.CALCUP = {
     },
     {
       "id": "men-8",
-      "name": "Men Team 8",
+      "name": "M8",
       "city": "",
       "division": "M",
       "group": "B",
@@ -1994,9 +1994,9 @@ window.CALCUP = {
       "time": "6:10 PM",
       "court": 1,
       "division": "M",
-      "group": "B",
-      "teamA": "ch-blue",
-      "teamB": "sd-m",
+      "group": "A",
+      "teamA": "seattle",
+      "teamB": "denver",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2005,8 +2005,8 @@ window.CALCUP = {
         "Omar Bentahar",
         "Jules Fortin"
       ],
-      "jA": "White",
-      "jB": "Blue"
+      "jA": "Green",
+      "jB": "Black"
     },
     {
       "no": 4,
@@ -2034,9 +2034,9 @@ window.CALCUP = {
       "time": "8:30 PM",
       "court": 1,
       "division": "M",
-      "group": "A",
-      "teamA": "seattle",
-      "teamB": "denver",
+      "group": "B",
+      "teamA": "ch-blue",
+      "teamB": "sd-m",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2045,8 +2045,8 @@ window.CALCUP = {
         "Ezekiel McClintock",
         "Anais Chretien"
       ],
-      "jA": "Green",
-      "jB": "Black"
+      "jA": "White",
+      "jB": "Blue"
     },
     {
       "no": 6,
@@ -2070,8 +2070,87 @@ window.CALCUP = {
     },
     {
       "no": 7,
-      "day": "Fri",
-      "time": "10:50 PM",
+      "day": "Sat",
+      "time": "8:05 AM",
+      "court": 1,
+      "division": "M",
+      "group": "A",
+      "teamA": "ch-orange",
+      "teamB": "seattle",
+      "scoreA": null,
+      "scoreB": null,
+      "status": "upcoming",
+      "refs": "Teodora Bosonea / Keira Hopkinson",
+      "table": [
+        "Omar Bentahar",
+        "Ta-Wei Tu"
+      ],
+      "jA": "White",
+      "jB": "Green"
+    },
+    {
+      "no": 8,
+      "day": "Sat",
+      "time": "9:15 AM",
+      "court": 1,
+      "division": "M",
+      "group": "A",
+      "teamA": "lathc",
+      "teamB": "denver",
+      "scoreA": null,
+      "scoreB": null,
+      "status": "upcoming",
+      "refs": "Mathilde Cournil / Loriane Lamour",
+      "table": [
+        "Bocheng Yu"
+      ],
+      "jA": "Blue",
+      "jB": "Black"
+    },
+    {
+      "no": 9,
+      "day": "Sat",
+      "time": "10:25 AM",
+      "court": 1,
+      "division": "M",
+      "group": "B",
+      "teamA": "ch-blue",
+      "teamB": "army-m",
+      "scoreA": null,
+      "scoreB": null,
+      "status": "upcoming",
+      "refs": "Ezekiel McClintock / Tora Johnsen",
+      "table": [
+        "Bocheng Yu",
+        "Jacqueline  Sandoval"
+      ],
+      "jA": "White",
+      "jB": "Black"
+    },
+    {
+      "no": 10,
+      "day": "Sat",
+      "time": "11:35 AM",
+      "court": 1,
+      "division": "M",
+      "group": "B",
+      "teamA": "sd-m",
+      "teamB": "men-8",
+      "scoreA": null,
+      "scoreB": null,
+      "status": "upcoming",
+      "refs": "Halina Lehto / Azadeh Ahmadi",
+      "table": [
+        "Bocheng Yu",
+        "Omar Bentahar"
+      ],
+      "jA": "Blue",
+      "jB": "TBD"
+    },
+    {
+      "no": 11,
+      "day": "Sat",
+      "time": "12:45 PM",
       "court": 1,
       "division": "W",
       "group": "W",
@@ -2082,100 +2161,21 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Teodora Bosonea / Keira Hopkinson",
       "table": [
-        "Omar Bentahar",
-        "Ta-Wei Tu"
+        "Ezekiel McClintock",
+        "Marine Dunoguier"
       ],
       "jA": "White",
       "jB": "TBD"
     },
     {
-      "no": 8,
+      "no": 12,
       "day": "Sat",
-      "time": "7:35 AM",
-      "court": 1,
-      "division": "M",
-      "group": "A",
-      "teamA": "ch-orange",
-      "teamB": "seattle",
-      "scoreA": null,
-      "scoreB": null,
-      "status": "upcoming",
-      "refs": "Mathilde Cournil / Loriane Lamour",
-      "table": [
-        "Bocheng Yu"
-      ],
-      "jA": "White",
-      "jB": "Green"
-    },
-    {
-      "no": 9,
-      "day": "Sat",
-      "time": "8:45 AM",
+      "time": "1:55 PM",
       "court": 1,
       "division": "W",
       "group": "W",
       "teamA": "sd-w",
       "teamB": "army-w",
-      "scoreA": null,
-      "scoreB": null,
-      "status": "upcoming",
-      "refs": "Ezekiel McClintock / Tora Johnsen",
-      "table": [
-        "Bocheng Yu",
-        "Jacqueline  Sandoval"
-      ],
-      "jA": "Blue",
-      "jB": "Black"
-    },
-    {
-      "no": 10,
-      "day": "Sat",
-      "time": "9:55 AM",
-      "court": 1,
-      "division": "M",
-      "group": "B",
-      "teamA": "ch-blue",
-      "teamB": "army-m",
-      "scoreA": null,
-      "scoreB": null,
-      "status": "upcoming",
-      "refs": "Halina Lehto / Azadeh Ahmadi",
-      "table": [
-        "Bocheng Yu",
-        "Omar Bentahar"
-      ],
-      "jA": "White",
-      "jB": "Black"
-    },
-    {
-      "no": 11,
-      "day": "Sat",
-      "time": "11:05 AM",
-      "court": 1,
-      "division": "W",
-      "group": "W",
-      "teamA": "ch-w",
-      "teamB": "army-w",
-      "scoreA": null,
-      "scoreB": null,
-      "status": "upcoming",
-      "refs": "Teodora Bosonea / Keira Hopkinson",
-      "table": [
-        "Ezekiel McClintock",
-        "Marine Dunoguier"
-      ],
-      "jA": "White",
-      "jB": "Black"
-    },
-    {
-      "no": 12,
-      "day": "Sat",
-      "time": "12:15 PM",
-      "court": 1,
-      "division": "M",
-      "group": "A",
-      "teamA": "lathc",
-      "teamB": "denver",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2190,12 +2190,12 @@ window.CALCUP = {
     {
       "no": 13,
       "day": "Sat",
-      "time": "1:25 PM",
+      "time": "3:05 PM",
       "court": 1,
-      "division": "W",
-      "group": "W",
-      "teamA": "sd-w",
-      "teamB": "socal-w",
+      "division": "M",
+      "group": "A",
+      "teamA": "ch-orange",
+      "teamB": "denver",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2204,18 +2204,18 @@ window.CALCUP = {
         "Jan Kaiser",
         "Anais Chretien"
       ],
-      "jA": "Blue",
-      "jB": "TBD"
+      "jA": "White",
+      "jB": "Black"
     },
     {
       "no": 14,
       "day": "Sat",
-      "time": "2:35 PM",
+      "time": "4:15 PM",
       "court": 1,
       "division": "M",
-      "group": "B",
-      "teamA": "sd-m",
-      "teamB": "men-8",
+      "group": "A",
+      "teamA": "lathc",
+      "teamB": "seattle",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2225,17 +2225,17 @@ window.CALCUP = {
         "Natacha Crooks"
       ],
       "jA": "Blue",
-      "jB": "TBD"
+      "jB": "Green"
     },
     {
       "no": 15,
       "day": "Sat",
-      "time": "3:45 PM",
+      "time": "5:25 PM",
       "court": 1,
       "division": "M",
-      "group": "A",
-      "teamA": "ch-orange",
-      "teamB": "denver",
+      "group": "B",
+      "teamA": "ch-blue",
+      "teamB": "men-8",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2245,17 +2245,17 @@ window.CALCUP = {
         "Ta-Wei Tu"
       ],
       "jA": "White",
-      "jB": "Black"
+      "jB": "TBD"
     },
     {
       "no": 16,
       "day": "Sat",
-      "time": "4:55 PM",
+      "time": "6:35 PM",
       "court": 1,
       "division": "M",
       "group": "B",
-      "teamA": "ch-blue",
-      "teamB": "men-8",
+      "teamA": "sd-m",
+      "teamB": "army-m",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2264,18 +2264,18 @@ window.CALCUP = {
         "Omar Bentahar",
         "Raphael Renault"
       ],
-      "jA": "White",
-      "jB": "TBD"
+      "jA": "Blue",
+      "jB": "Black"
     },
     {
       "no": 17,
       "day": "Sat",
-      "time": "6:05 PM",
+      "time": "7:45 PM",
       "court": 1,
-      "division": "M",
-      "group": "A",
-      "teamA": "lathc",
-      "teamB": "seattle",
+      "division": "W",
+      "group": "W",
+      "teamA": "ch-w",
+      "teamB": "army-w",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2284,18 +2284,18 @@ window.CALCUP = {
         "Raphael Renault",
         "Yogev Keidar"
       ],
-      "jA": "Blue",
-      "jB": "Green"
+      "jA": "White",
+      "jB": "Black"
     },
     {
       "no": 18,
       "day": "Sat",
-      "time": "7:15 PM",
+      "time": "8:55 PM",
       "court": 1,
-      "division": "M",
-      "group": "B",
-      "teamA": "sd-m",
-      "teamB": "army-m",
+      "division": "W",
+      "group": "W",
+      "teamA": "sd-w",
+      "teamB": "socal-w",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2305,7 +2305,7 @@ window.CALCUP = {
         "Natacha Crooks"
       ],
       "jA": "Blue",
-      "jB": "Black"
+      "jB": "TBD"
     },
     {
       "no": 19,
@@ -2503,7 +2503,7 @@ window.CALCUP = {
       },
       {
         "id": "men-8",
-        "name": "Men Team 8",
+        "name": "M8",
         "group": "B",
         "pts": 0,
         "gf": 0,
@@ -2574,6 +2574,11 @@ window.CALCUP = {
       {
         "name": "Los Angeles Team Handball Club",
         "logo": "lathc",
+        "host": false
+      },
+      {
+        "name": "M8",
+        "logo": "m8",
         "host": false
       },
       {
@@ -2741,7 +2746,7 @@ window.CALCUP = {
     },
     {
       "id": "men-8",
-      "name": "Men Team 8",
+      "name": "M8",
       "jersey": {
         "home": "TBD",
         "away": "TBD"
