@@ -7,7 +7,7 @@
      false = full site back on. Nothing else to change. */
   var PREVIEW_MODE = true;
   var QUIZ_LIVE = true; // referee quiz and flashcards open while the rest of the site is in preview (practice board until the first game)
-  var LIVE_PAGES = ["refquiz.html", "handball-referee-flashcards.html", "donors.html", "concession.html", "raffle.html", "physio.html", "registered.html", "toolkit.html", "vote-admin.html", "roster.html", "roster-admin.html", "refquiz-admin.html", "referees.html", "history.html", "info.html", "live.html", "privacy.html"];
+  var LIVE_PAGES = ["refquiz.html", "handball-referee-flashcards.html", "donors.html", "concession.html", "raffle.html", "physio.html", "registered.html", "toolkit.html", "vote-admin.html", "schedule.html", "roster.html", "roster-admin.html", "refquiz-admin.html", "referees.html", "history.html", "info.html", "live.html", "privacy.html"];
 
   var D = window.CALCUP || {};
   var M = D.meta || {};
@@ -15,7 +15,7 @@
   var teams = D.teams || [], refs = D.referees || [], vols = D.volunteers || [], games = D.games || [];
   var WIN = M.winPoints != null ? M.winPoints : 2, DRAW = M.drawPoints != null ? M.drawPoints : 1, LOSS = M.lossPoints != null ? M.lossPoints : 0;
   var DAYS = ["Thu", "Fri", "Sat", "Sun"];
-  var DAY_DATE = { Thu:"2027-01-29", Fri:"2027-01-30", Sat:"2027-01-31", Sun:"2027-02-01" };
+  var DAY_DATE = { Thu:"2027-01-28", Fri:"2027-01-29", Sat:"2027-01-30", Sun:"2027-01-31" };
   var JCOL = { White:"#FFFFFF", Blue:"#2E6FD6", Black:"#1F1F1F", Green:"#1E8449", Gold:"#C9A227", Red:"#C0392B", Yellow:"#E4B90B", Navy:"#1F3A93", Orange:"#F47920" };
 
   /* Single source of truth for both the top nav and the home "Explore" grid — they can't drift. */
@@ -269,7 +269,7 @@
       '<div class="gmain">'+
         '<div class="gmeta">'+divPill(g)+' '+gameTitle(g)+' · '+g.time+'</div>'+
         schedTeam(g,"A")+schedTeam(g,"B")+
-        '<div class="goff">Refs: '+refName(g.refs)+' · Table: '+tableNames(g.table)+'</div>'+
+        (PREVIEW_MODE?'':'<div class="goff">Refs: '+refName(g.refs)+' · Table: '+tableNames(g.table)+'</div>')+
       '</div>'+
       '<div class="gstat">'+statusPill(g.status)+'<br><a class="lc-link" href="live.html?game='+g.no+'">Live stats</a></div>'+
     '</div>';
@@ -279,11 +279,13 @@
       var gs = games.filter(function (g) { return g.day === d; });
       return '<div class="dayblock"><h3 class="dayhead">' + dayLabel(d) + '</h3>' + gs.map(rowHTML).join("") + '</div>';
     }).join("");
-    var legend = '<div class="sched-legend"><span class="lg lg-m">Men</span><span class="lg lg-w">Women</span><span class="lg-sw">Swatch = jersey each team wears this game</span></div>';
+    // While the site is in preview, the schedule is public as a tentative draft: referee pairs and table crews stay private.
+    var tentative = PREVIEW_MODE ? '<div class="card sched-note"><b>Tentative schedule.</b> The last men&rsquo;s place (M8) is still open. Times are throw-off times. Referees and table crews are added closer to the tournament. The schedule is not adjusted for team requests.</div>' : '';
+    var legend = tentative + '<div class="sched-legend"><span class="lg lg-m">Men</span><span class="lg lg-w">Women</span><span class="lg-sw">Swatch = jersey each team wears this game</span></div>';
     el.innerHTML = legend + html;
   }
   function dayLabel(d) {
-    return { Thu: "Thursday: opener", Fri: "Friday", Sat: "Saturday", Sun: "Sunday: placements & finals" }[d] || d;
+    return { Thu: "Thursday, January 28: opener", Fri: "Friday, January 29", Sat: "Saturday, January 30", Sun: "Sunday, January 31: placements & finals" }[d] || d;
   }
 
   /* ---------- watch ---------- */
@@ -1078,7 +1080,7 @@
     if (document.getElementById("scorers-w")) set("scorers-w", leaderHTML(topScorers("W")));
 
     // schedule
-    var sc = document.getElementById("schedule"); if (sc) renderSchedule(sc);
+    var sc = document.getElementById("schedule"); if (sc) { renderSchedule(sc); var _hs = PREVIEW_MODE && document.querySelector(".hero .sub"); if (_hs) _hs.textContent = "Tentative schedule: throw-off times, one court. Results update after every game."; }
     document.querySelectorAll("[data-filter]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var f = btn.getAttribute("data-filter");

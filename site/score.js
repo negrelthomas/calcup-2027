@@ -166,7 +166,12 @@
 
   /* ---------- events ---------- */
   function clk() { return L.clock(G.meta, G.events, Date.now()); }
+  // A second tap on the same button within 0.4 s records once (learned in the Coach Space recorder).
+  var lastAdd = { k: "", at: 0 };
   function add(e) {
+    var key = [e.type, e.team, e.n, e.r, e.k, e.p].join("|");
+    if (e.type !== "clock" && key === lastAdd.k && Date.now() - lastAdd.at < 400) return null;
+    lastAdd = { k: key, at: Date.now() };
     e.id = L.uid(); e.w = Date.now(); if (e.t == null) e.t = Math.round(clk().now); e.seq = ++seqLocal;
     G.events.push(e); G.pending.push(e); save(); renderGame(); sync();
     return e;
