@@ -7,7 +7,10 @@
      false = full site back on. Nothing else to change. */
   var PREVIEW_MODE = true;
   var QUIZ_LIVE = true; // referee quiz and flashcards open while the rest of the site is in preview (practice board until the first game)
-  var LIVE_PAGES = ["refquiz.html", "handball-referee-flashcards.html", "donors.html", "concession.html", "raffle.html", "physio.html", "registered.html", "toolkit.html", "vote-admin.html", "schedule.html", "roster.html", "roster-admin.html", "refquiz-admin.html", "referees.html", "history.html", "info.html", "live.html", "privacy.html"];
+  var LIVE_PAGES = ["refquiz.html", "handball-referee-flashcards.html", "donors.html", "concession.html", "raffle.html", "physio.html", "registered.html", "toolkit.html", "vote-admin.html", "schedule.html", "roster.html", "roster-admin.html", "refquiz-admin.html", "referees.html", "history.html", "info.html", "privacy.html"];
+  // Live game stats (match center) stay hidden until Thomas opens them: no menu item, header button or links,
+  // and live.html shows the preview gate. Set to true and add "live.html" back to LIVE_PAGES to publish.
+  var STATS_PUBLIC = false;
 
   var D = window.CALCUP || {};
   var M = D.meta || {};
@@ -23,7 +26,6 @@
   var SECTIONS = [
     { href:"schedule.html",   nav:"Schedule",    tile:"Schedule",     icon:"ti-clock",           primary:true },
     { href:"standings.html",  nav:"Standings",   tile:"Standings",    icon:"ti-friends",         primary:true },
-    { href:"live.html",       nav:"Live stats",  tile:"Live game stats", icon:"chart",          primary:true },
     { href:"scorers.html",    nav:"Top scorers", tile:"Top scorers",  icon:"ti-run",             primary:true },
     { href:"teams.html",      nav:"Teams",       tile:"Teams",        icon:"ti-users",           primary:true },
     { href:"referees.html",   nav:"The Officials", tile:"The Officials",   icon:"whistle",            primary:true },
@@ -56,12 +58,14 @@
       cta.id="watch-cta"; cta.className="watch-cta"; cta.href="watch.html";
       cta.innerHTML='<i class="ti ti-player-play"></i> Watch live';
       wrap.insertBefore(cta, document.getElementById("burger"));
-      // "Live stats" pinned next to it: the match center (live.html)
+      // "Live stats" pinned next to it: the match center (live.html), only once stats are public
+      if(STATS_PUBLIC){
       var st=document.createElement("a");
       st.id="stats-cta"; st.className="watch-cta stats-cta"; st.href="live.html";
       st.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 18v-6M12 18V6M17 18v-9"/></svg><span class="cta-lbl"> Live stats</span>';
       st.setAttribute("aria-label","Live stats"); st.title="Live stats";
       wrap.insertBefore(st, cta);
+      }
     }
     if(menu && !menu.querySelector(".menu-tk")){
       var mt=document.createElement("a"); mt.href="toolkit.html"; mt.className="menu-tk"+(currentPage()==="toolkit.html"?" active":"");
@@ -271,7 +275,7 @@
         schedTeam(g,"A")+schedTeam(g,"B")+
         (PREVIEW_MODE?'':'<div class="goff">Refs: '+refName(g.refs)+' · Table: '+tableNames(g.table)+'</div>')+
       '</div>'+
-      '<div class="gstat">'+statusPill(g.status)+'<br><a class="lc-link" href="live.html?game='+g.no+'">Live stats</a></div>'+
+      '<div class="gstat">'+statusPill(g.status)+(STATS_PUBLIC?'<br><a class="lc-link" href="live.html?game='+g.no+'">Live stats</a>':'')+'</div>'+
     '</div>';
   }
   function renderSchedule(el) {
@@ -292,7 +296,7 @@
   function renderWatch(el) {
     if (M.streamUrl) {
       el.innerHTML = '<div class="video"><iframe src="' + M.streamUrl + '" title="CalCup live stream" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>' +
-        '<p class="watch-stats"><a class="btn btn-pri" href="live.html">Live game stats &rarr;</a></p>';
+        (STATS_PUBLIC?'<p class="watch-stats"><a class="btn btn-pri" href="live.html">Live game stats &rarr;</a></p>':'');
     } else {
       el.innerHTML = '<div class="video placeholder"><div><i class="ti ti-player-play" style="font-size:34px;color:var(--orange)"></i><p>The live stream goes live when the tournament begins.</p><p style="font-size:13px;color:var(--muted)">All games are streamed. Bookmark this page.</p></div></div>';
     }
@@ -713,12 +717,11 @@
       capCard('calheat-cap-flat.jpg','CalHeat cap &mdash; flat visor','Flat visor')+
       capCard('calheat-cap-curved.jpg','CalHeat cap &mdash; curved visor','Curved visor')+
       '</div></section>';
-    var gearMsg='<p class="muted" style="max-width:820px;margin:2px 0 14px">Special <b>XXth-edition</b> hoodie and hat. Pre-orders are closed; thank you to everyone who reserved.</p>';
-    var bundleCard='<div class="card gear-card gear-bundle"><span class="preorder-tag">Pre-orders closed</span><div class="gear-img"><img class="zoomable" src="assets/merch/hoodie-hat-bundle.jpg" alt="Commemorative hoodie and hat" onerror="this.closest(\'.gear-img\').style.display=\'none\'"></div><div class="gear-name">Hoodie + hat bundle</div><div class="muted" style="font-size:13px">Both XXth-edition pieces &mdash; save $9 vs. separately</div><div class="gear-price">$109</div></div>';
-    var gearSec='<section><div class="sec-head"><h2>Commemorative gear</h2><span class="note">pre-orders closed &middot; XXth edition</span></div>'+gearMsg+'<div class="grid cols-3">'+
-      bundleCard+
-      gcard("calcup-hoodie.jpg","Commemorative hoodie","XXth-edition, orange strings. Runs large: order one size down","$79")+
-      gcard("calcup-hat.jpg","Commemorative hat","XXth-edition flat-visor snapback","$39")+
+    var gearMsg='<p class="muted" style="max-width:820px;margin:2px 0 14px">Pre-orders are closed and reserved hoodies are handed out at the tournament. A limited number of extra <b>XXth-edition</b> hoodies will be for sale at the booth during the tournament, while they last.</p>';
+    var hoodieCard='<div class="card gear-card"><span class="preorder-tag">Limited stock</span><div class="gear-img"><img class="zoomable" src="assets/merch/calcup-hoodie.jpg" alt="Commemorative hoodie" onerror="this.closest(\'.gear-img\').style.display=\'none\'"></div><div class="gear-name">Commemorative hoodie</div><div class="muted" style="font-size:13px">XXth-edition, navy with orange strings</div><div class="gear-price">$79</div></div>';
+    var buyCard='<div class="card"><h3 style="margin:0 0 8px">At the booth</h3><ul class="rules" style="margin:0;padding-left:18px"><li>Friday to Sunday at the concession booth</li><li>Limited sizes, first come, first served</li><li>Runs large: try one size down</li><li>Cashless: Venmo, PayPal or Zelle</li></ul></div>';
+    var gearSec='<section><div class="sec-head"><h2>Commemorative hoodie</h2><span class="note">limited stock at the booth &middot; XXth edition</span></div>'+gearMsg+'<div class="grid cols-2">'+
+      hoodieCard+buyCard+
       '</div></section>';
     var foodSec='<section><div class="sec-head"><h2>Food &amp; drink</h2></div><div class="grid cols-3">'+menu+'</div></section>'+
       '<section><div class="sec-head"><h2>Food bundles</h2><span class="note">save vs. buying separately</span></div><div class="grid cols-3">'+bundles+'</div></section>';
@@ -737,7 +740,7 @@
       '</div></section>';
     var introBlock='<section><p style="font-size:17px;max-width:760px">'+C.intro+'</p>'+(C.card?'<div class="callout" style="margin-top:10px"><b>'+C.card+'</b></div>':'')+'</section>';
     var hoodieHero='<section><div class="merch-hero"><img class="merch-hero-img zoomable" src="assets/merch/hoodie-model.jpg" alt="CalCup XXth-edition commemorative hoodie" onerror="this.closest(\'section\').style.display=\'none\'"></div>'+
-      '<div class="merch-hero-cap"><span class="con-tag">New &middot; XXth edition</span><h2 style="margin:.15em 0">Wear the 20th California Cup</h2><p class="muted" style="max-width:640px">The commemorative <b>navy hoodie</b> &mdash; CalHeat crest, orange trim. Pre-orders are now closed.</p></div></section>';
+      '<div class="merch-hero-cap"><span class="con-tag">New &middot; XXth edition</span><h2 style="margin:.15em 0">Wear the 20th California Cup</h2><p class="muted" style="max-width:640px">The commemorative <b>navy hoodie</b> &mdash; CalHeat crest, orange trim. Pre-orders are closed; a limited number are for sale at the booth during the tournament.</p></div></section>';
     el.innerHTML=hoodieHero+gearSec+'<div id="preorder-anchor"></div>'+teeSec+capSec+dealsSec+introBlock+foodSec;
     // The Netlify pre-order form stays static in concession.html (so Netlify detects it);
     // move it into place directly below the commemorative gear.
@@ -1025,7 +1028,8 @@
     // Organizers can test the quiz before launch with refquiz.html?preview=quiz (not linked anywhere).
     // Same for the coaches and referees page during a voting rehearsal: vote.html?preview=vote.
     var _qprev = (/[?&]preview=quiz\b/.test(location.search) && currentPage() === "refquiz.html") ||
-      (/[?&]preview=vote\b/.test(location.search) && currentPage() === "vote.html");
+      (/[?&]preview=vote\b/.test(location.search) && currentPage() === "vote.html") ||
+      (/[?&]preview=stats\b/.test(location.search) && currentPage() === "live.html"); // match center for the scoring table while stats are hidden
     if (PREVIEW_MODE) {
       if (!QUIZ_LIVE) {
         var _rb = document.querySelector(".refbar"); if (_rb) _rb.remove(); // quiz opens with the rest of the site

@@ -232,9 +232,10 @@
     }
     $app.innerHTML = topbar(head) + taken + '<div class="cols">' + col("A") + col("B") + '</div>' +
       (phaseBtn && !G.taken ? '<div class="ctl' + (play ? ' two' : '') + '">' + (play ? '<button class="ctlb ' + (c.running ? 'stop' : 'go') + '" id="cpp"><span>' + (c.running ? 'Stop clock' : 'Start clock') + '</span><small>' + (c.running ? 'Referees signal time out' : 'On the referees&rsquo; whistle') + '</small></button>' : '') + '<button class="ctlb ' + (play ? 'ph' : 'start') + '" id="ph"><span>' + phaseBtn[0] + '</span></button></div>' : '') +
-      (ph === "end" ? '<div class="card" style="margin:0 10px 10px"><b>Full time.</b> Check the final score against the score sheet, then export the player stats for the master workbook.<div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" id="exp2">Export CSV</button><a class="btn ghost" href="live.html?game=' + encodeURIComponent(G.no) + '" target="_blank">Match center</a></div></div>' : '') +
+      (ph === "end" ? '<div class="card" style="margin:0 10px 10px"><b>Full time.</b> Check the final score against the score sheet, then export the player stats for the master workbook.<div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" id="exp2">Export CSV</button><a class="btn ghost" href="live.html?game=' + encodeURIComponent(G.no) + '&preview=stats" target="_blank">Match center</a></div></div>' : '') +
+      (G.taken ? '' : '<div class="lastbar" id="lastbar"></div>') +
       '<div class="log" id="log"></div>' +
-      '<div style="margin:0 10px 30px;display:flex;gap:8px"><button class="btn ghost" id="back">Game list</button><a class="btn ghost" href="live.html?game=' + encodeURIComponent(G.no) + '" target="_blank">Match center</a></div>';
+      '<div style="margin:0 10px 30px;display:flex;gap:8px"><button class="btn ghost" id="back">Game list</button><a class="btn ghost" href="live.html?game=' + encodeURIComponent(G.no) + '&preview=stats" target="_blank">Match center</a></div>';
     Array.prototype.forEach.call(document.querySelectorAll("[data-a]"), function (b) { b.onclick = function () { action(b.getAttribute("data-a"), b.getAttribute("data-s")); }; });
     var p = document.getElementById("ph"); if (p) p.onclick = function () { phaseTap(phaseBtn[1], phaseBtn[0]); };
     var pp = document.getElementById("cpp"); if (pp) pp.onclick = function () { add({ type: "clock", a: clk().running ? "stop" : "start" }); };
@@ -265,7 +266,16 @@
     if (p === "ht" || p === "end") {
       openSheet('<h2>' + esc(label) + '?<button data-close>&times;</button></h2><p class="muted">The clock stops at ' + (p === "ht" ? G.meta.halfLen : G.meta.halfLen * 2) + ':00. Corrections stay possible from the log.</p><button class="btn pri full" id="ok">' + esc(label) + '</button>');
       document.getElementById("ok").onclick = function () { closeSheet(); add({ type: "phase", p: p, t: p === "ht" ? G.meta.halfLen * 60 : G.meta.halfLen * 120 }); };
-    } else add({ type: "phase", p: p, t: p === "h1" ? 0 : G.meta.halfLen * 60 });
+    } else { add({ type: "phase", p: p, t: p === "h1" ? 0 : G.meta.halfLen * 60 }); if (p === "h2") confirmKeepers(); }
+  }
+  // At the start of the 2nd half teams often change keeper: confirm who is in goal for both sides.
+  function confirmKeepers() {
+    function row(s) { var k = keeperLabel(s); return '<div class="kcrow"><span><b>' + esc(sideName(s)) + '</b><small>' + (k === "not set" ? "Keeper not set" : "In goal: " + esc(k)) + '</small></span><button class="btn ghost" data-kc="' + s + '">Change</button></div>'; }
+    openSheet('<h2>Keepers for the 2nd half<button data-close>&times;</button></h2><p class="hint">Check who is in goal now, so saves go to the right keeper.</p>' + row("A") + row("B") + '<button class="btn grn full" id="kok" style="margin-top:12px">Both correct</button>');
+    document.getElementById("kok").onclick = closeSheet;
+    Array.prototype.forEach.call($sheet.querySelectorAll("[data-kc]"), function (b) {
+      b.onclick = function () { var s = b.getAttribute("data-kc"); closeSheet(); action("gk", s); };
+    });
   }
 
   function adjustSheet() {
@@ -360,7 +370,18 @@
     if (e.type === "clock") return e.a === "adjust" ? "Clock " + (e.d > 0 ? "+" : "") + e.d + " s" : e.a === "stop" ? "Clock stopped" : "Clock started";
     return e.type;
   }
+  // Last entry with a one tap Undo, so a wrong tap is fixed without scrolling the log.
+  function paintLast() {
+    var bar = document.getElementById("lastbar"); if (!bar || !G) return;
+    var list = L.active(G.events).filter(function (e) { return e.type !== "clock"; });
+    var e = list[list.length - 1];
+    if (!e) { bar.innerHTML = ''; bar.style.display = "none"; return; }
+    bar.style.display = "";
+    bar.innerHTML = '<span class="lt">Last</span><span class="lw">' + L.fmt(e.t) + ' · ' + (e.team ? '<i style="background:' + colorOf(e.team) + '"></i>' + esc(sideName(e.team)) + ' · ' : '') + esc(describe(e)) + '</span><button class="lu" id="undo">Undo</button>';
+    document.getElementById("undo").onclick = function () { add({ type: "void", ref: e.id, t: e.t }); toast("Undone: " + describe(e)); };
+  }
   function paintLog() {
+    paintLast();
     var el = document.getElementById("log"); if (!el || !G) return;
     var pend = {}; G.pending.forEach(function (e) { pend[e.id] = 1; });
     var list = L.active(G.events).slice().reverse();

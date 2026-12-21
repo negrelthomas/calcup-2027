@@ -337,7 +337,7 @@
     root.innerHTML = '<div class="card vt-card vt-signin"><h3><i class="ti ti-alert-triangle"></i> Organizer access</h3>' +
       '<form id="f-adm" class="vt-form"><label for="vt-adm">Admin token</label><div class="vt-row"><input id="vt-adm" type="password" autocomplete="off" required>' +
       '<button class="btn btn-pri" type="submit">Open</button></div></form><p class="vt-msg bad">' + esc(msg || "") + '</p></div>';
-    document.getElementById("f-adm").addEventListener("submit", function (e) { e.preventDefault(); lsSet(ADM_KEY, document.getElementById("vt-adm").value, true); loadAdmin(); });
+    document.getElementById("f-adm").addEventListener("submit", function (e) { e.preventDefault(); lsSet(ADM_KEY, document.getElementById("vt-adm").value.trim(), true); loadAdmin(); });
   }
   function loadAdmin() {
     var tok = lsGet(ADM_KEY, true); if (!tok) return renderAdminLogin();

@@ -339,7 +339,7 @@
   function renderAdminLogin(m) {
     root.innerHTML = '<div class="card vt-card vt-signin"><h3><i class="ti ti-lock"></i> Organizer sign in</h3><form id="f-adm" class="vt-form"><label for="rs-adm">Organizer token (same as the voting admin page)</label>' +
       '<div class="vt-row"><input id="rs-adm" type="password" autocomplete="current-password" required><button class="btn btn-ok" type="submit">Open</button></div></form><p class="vt-msg bad">' + esc(m || "") + '</p></div>';
-    document.getElementById("f-adm").addEventListener("submit", function (e) { e.preventDefault(); lsSet(ADM_KEY, document.getElementById("rs-adm").value, true); loadAdmin(); });
+    document.getElementById("f-adm").addEventListener("submit", function (e) { e.preventDefault(); lsSet(ADM_KEY, document.getElementById("rs-adm").value.trim(), true); loadAdmin(); });
   }
   function loadAdmin() {
     if (!lsGet(ADM_KEY, true)) return renderAdminLogin();

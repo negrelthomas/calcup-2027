@@ -187,7 +187,15 @@
       var list = Object.keys(K).map(function (k) { return K[k]; }).sort(function (x, y) { return y.faced - x.faced; });
       var k = list[0];
       return '<div class="lc-gkc"><small>' + esc(SH[side]) + ' GK</small>' + (k ? '<div class="lc-gkb lc-gk' + side + '"><b>' + (k.n == null ? "Not set" : '#' + k.n + ' ' + esc(k.name.charAt(0) === "#" ? "" : k.name)) + '</b><span class="lc-gkp">' + pct(k.saves, k.faced) + '</span><small>' + k.saves + '/' + k.faced + ' saves</small></div>' : '<div class="lc-gkb">No shots yet</div>') +
-        '<small class="lc-gkt">Team ' + T.saves + '/' + T.faced + ' · <b>' + pct(T.saves, T.faced) + '</b></small></div>';
+        '<small class="lc-gkt">Team ' + T.saves + '/' + T.faced + ' · <b>' + pct(T.saves, T.faced) + '</b></small>' + gkZones(T.kz) + '</div>';
+    }
+    // Save rate by shot zone for the team's keepers (shots on target only).
+    function gkZones(kz) {
+      var order = ["LW", "LB", "CB", "RB", "RW", "PV", "FB", "7M", "BT", "?"];
+      var rows = order.filter(function (z) { return kz && kz[z] && kz[z].f; }).map(function (z) {
+        return '<span class="lc-gkz"><em>' + esc(z === "?" ? "No zone" : z) + '</em> ' + pct(kz[z].s, kz[z].f) + ' <small>' + kz[z].s + '/' + kz[z].f + '</small></span>';
+      });
+      return rows.length ? '<div class="lc-gkzs"><small>Saves by zone</small>' + rows.join("") + '</div>' : '';
     }
     var per = ST.periods, won = { A: 0, B: 0 };
     per.forEach(function (p) { if (p.A > p.B) won.A++; else if (p.B > p.A) won.B++; });

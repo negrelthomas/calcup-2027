@@ -39,13 +39,35 @@ export function eligible(roster, person, cat) {
   return (roster.players || []).filter((p) => p.div === c.div && !!p.gk === c.gk && !ex.has(p.team));
 }
 
+// Branded HTML version of every app email (CalCup navy #0C2138 and orange #F47920); the plain text stays as the text part.
+const escH = (x) => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+export function brandHtml(subject, text) {
+  const site = "https://calcup-2027.netlify.app";
+  const m = /code is (\d{6})/.exec(text);
+  const body = String(text).replace(/\r/g, "").split(/\n{2,}/).map((para) => {
+    let h = escH(para).replace(/https?:\/\/[^\s<]+/g, (u) => '<a href="' + u + '" style="color:#0c2138;font-weight:bold" target="_blank">' + u + "</a>");
+    if (m) h = h.replace(m[1], '<strong style="color:#0c2138">' + m[1] + "</strong>");
+    return '<p style="margin:0 0 14px 0">' + h.replace(/\n/g, "<br>") + "</p>";
+  }).join("");
+  const codeBox = m ? '<tr><td align="center" style="padding:6px 36px 18px 36px"><div style="display:inline-block;background-color:#f7f9fb;border-top:3px solid #f47920;padding:14px 28px;font-family:Arial Black,Arial,sans-serif;font-size:32px;letter-spacing:8px;color:#0c2138">' + m[1] + "</div></td></tr>" : "";
+  const title = escH(String(subject).replace(/:\s*\d{6}$/, "").replace(/^TEST: /, ""));
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#eceff2"><tr><td align="center" style="padding:24px 12px">' +
+    '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;background-color:#ffffff;border-radius:10px;overflow:hidden">' +
+    '<tr><td align="center" style="background-color:#0c2138;padding:22px 32px 26px 32px"><div style="font-family:Arial Black,Arial,sans-serif;font-size:28px;letter-spacing:3px;line-height:1"><span style="color:#f47920">CAL</span><span style="color:#ffffff">CUP</span> <span style="color:#f47920">XX</span></div>' +
+    '<div style="font-family:Arial,sans-serif;font-size:15px;color:#ffffff;padding-top:12px">' + title + '</div><div style="font-family:Arial,sans-serif;font-size:12px;color:#b7c6d6;padding-top:6px;letter-spacing:1px">Jan 29 to 31, 2027 · Centerville Middle School · Fremont, CA</div></td></tr>' +
+    codeBox.replace("padding:6px", "padding:24px") +
+    '<tr><td style="padding:' + (m ? "6px" : "28px") + ' 36px 14px 36px;font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#333333">' + body + "</td></tr>" +
+    '<tr><td align="center" style="background-color:#0c2138;padding:18px 32px;font-family:Arial,sans-serif;font-size:12px;color:#b7c6d6;line-height:1.7">San Francisco CalHeat · 501(c)(3) · Hosting CalCup since 2007<br><a href="' + site + '" style="color:#f47920;text-decoration:none">calcup-2027.netlify.app</a> · <a href="mailto:calcup@calheat.com" style="color:#f47920;text-decoration:none">calcup@calheat.com</a></td></tr>' +
+    "</table></td></tr></table>";
+}
+
 export async function sendEmail(to, subject, text) {
   const key = process.env.RESEND_API_KEY;
   if (!key) return { ok: false, reason: "no_sender" };
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.VOTE_FROM || "CalCup 2027 <calcup@calheat.com>", to: [to], subject, text,
+    body: JSON.stringify({ from: process.env.VOTE_FROM || "CalCup 2027 <calcup@calheat.com>", to: [to], subject, text, html: brandHtml(subject, text),
       reply_to: process.env.VOTE_REPLY_TO || "calcup@calheat.com" })
   });
   return { ok: r.ok, reason: r.ok ? null : ("resend_" + r.status) };

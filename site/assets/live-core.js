@@ -21,10 +21,11 @@
   var ZONES = [
     { id: "LW", label: "Left wing" }, { id: "LB", label: "Left back" }, { id: "CB", label: "Centre back" },
     { id: "RB", label: "Right back" }, { id: "RW", label: "Right wing" }, { id: "PV", label: "Pivot" },
-    { id: "BT", label: "Breakthrough" }, { id: "FB", label: "Fast break" }, { id: "7M", label: "7 metre" },
+    { id: "FB", label: "Fast break" }, { id: "7M", label: "7 metre" },
     { id: "EN", label: "Empty net" }
   ];
-  var ZONE_LABEL = {}; ZONES.forEach(function (z) { ZONE_LABEL[z.id] = z.label; });
+  // BT (breakthrough) is no longer offered at the table (Dec 20) but stays readable for older entries.
+  var ZONE_LABEL = { BT: "Breakthrough" }; ZONES.forEach(function (z) { ZONE_LABEL[z.id] = z.label; });
   var TYPES = { phase: 1, clock: 1, shot: 1, pun: 1, timeout: 1, turnover: 1, gk: 1, void: 1 };
   var RESULTS = { goal: 1, saved: 1, missed: 1, blocked: 1 };
   var PUNS = { yellow: "Yellow card", "2min": "2 minute suspension", red: "Red card", blue: "Blue card" };
@@ -110,7 +111,7 @@
     var out = { score: { A: 0, B: 0 }, half: { A: [0, 0], B: [0, 0] }, players: { A: {}, B: {} }, keepers: { A: {}, B: {} },
       team: { A: tz(), B: tz() }, zones: { A: {}, B: {} }, puns: [], timeouts: { A: 0, B: 0 }, tos: { A: {}, B: {} }, timeline: [], prog: [], periods: [], lastGoals: [],
       runs: { best: null }, H: H };
-    function tz() { return { goals: 0, shots: 0, saves: 0, faced: 0, m7g: 0, m7: 0, y: 0, s2: 0, r: 0, b: 0, to: 0, noShooter: 0, noZone: 0 }; }
+    function tz() { return { goals: 0, shots: 0, saves: 0, faced: 0, m7g: 0, m7: 0, y: 0, s2: 0, r: 0, b: 0, to: 0, noShooter: 0, noZone: 0, kz: {} }; }
 
     var run = { team: null, len: 0, from: 0, to: 0 };
     list.forEach(function (e) {
@@ -131,7 +132,9 @@
           var gkey = gk == null ? "?" : String(gk);
           var K = out.keepers[other(e.team)][gkey] || (out.keepers[other(e.team)][gkey] = { n: gk, name: gk == null ? "Keeper not set" : nm(other(e.team), gk), saves: 0, faced: 0, m7s: 0, m7: 0 });
           K.faced++; if (e.z === "7M") K.m7++;
-          if (e.r === "saved") { K.saves++; D.saves++; if (e.z === "7M") K.m7s++; }
+          K.z = K.z || {}; var kz = K.z[e.z || "?"] || (K.z[e.z || "?"] = { s: 0, f: 0 }); kz.f++;
+          var dz = D.kz[e.z || "?"] || (D.kz[e.z || "?"] = { s: 0, f: 0 }); dz.f++;
+          if (e.r === "saved") { K.saves++; D.saves++; kz.s++; dz.s++; if (e.z === "7M") K.m7s++; }
         }
         if (e.r === "goal") {
           out.score[e.team]++; T.goals++; P.g++; Z.g++;
