@@ -552,8 +552,13 @@
       return '<div class="reg-col"><div class="sec-head"><h2>' + label + '</h2><span class="note">' + list.length + (list.length === 1 ? ' team' : ' teams') + '</span></div>' +
         (list.length ? '<div class="reg-grid">' + list.map(function (t) {
           var ini = regInitials(t.name);
+          // Every card has the same three rows (logo, name, tag) so the tiles line up; the open men's place shows as such.
+          if (/^(M8|Men Team \d+)$/i.test(String(t.name).trim())) {
+            return '<div class="card reg-card reg-open"><div class="reg-logo"><span class="reg-ini reg-ini-open">?</span></div>' +
+              '<div class="reg-name">Place open</div><span class="reg-host reg-tag-open">First deposit</span></div>';
+          }
           return '<div class="card reg-card"><div class="reg-logo"><img src="assets/logos/' + t.logo + '.png" alt="' + t.name + '" onerror="this.parentNode.innerHTML=\'<span class=&quot;reg-ini&quot;>' + ini + '</span>\'"></div>' +
-            '<div class="reg-name">' + t.name + '</div>' + (t.host ? '<span class="reg-host">Host</span>' : '') + '</div>';
+            '<div class="reg-name">' + t.name + '</div>' + (t.host ? '<span class="reg-host">Host</span>' : '<span class="reg-host reg-tag-none" aria-hidden="true">Host</span>') + '</div>';
         }).join("") + '</div>' : '<p class="muted">No team confirmed yet.</p>') + '</div>';
     }
     return '<div class="reg-cols">' + col("Men", R.M) + col("Women", R.W) + '</div>' +
@@ -610,6 +615,18 @@
     {
       date: "December 2026",
       tag: "Registration",
+      title: "Denver Wolves join the men's tournament and the format is confirmed",
+      img: "assets/photos/news-denver-2026-12.jpg",
+      alt: "Denver Wolves Handball Club crest in front of the Golden Gate Bridge",
+      body: [
+        "The Denver Wolves have registered for the men's tournament at CalCup XX, which takes place from January 29 to 31, 2027, at Centerville Middle School in Fremont. Seven men's teams are now entered: Army West Point, Denver Wolves, Los Angeles Team Handball Club, San Diego Team Handball Club, Seattle Handball Club and the two host teams, San Francisco CalHeat and CalHeat U21.",
+        "With this entry the format is confirmed: eight men's teams in two groups of four and four women's teams in one group, 24 games over three days, with every team playing four games. The women's tournament is complete with Army West Point, San Diego Team Handball Club, SoCal Handball Club and San Francisco CalHeat.",
+        "One place remains in the men's tournament and goes to the first club whose deposit arrives. Clubs can write to <a href=\"mailto:calcup@calheat.com\">calcup@calheat.com</a>. The tentative game schedule is on the <a href=\"schedule.html\">schedule</a> page."
+      ]
+    },
+    {
+      date: "December 2026",
+      tag: "Registration",
       title: "Los Angeles Team Handball Club joins the men's tournament",
       img: "assets/photos/news-lathc-2026-12.jpg",
       alt: "Los Angeles Handball Club crest in front of the Golden Gate Bridge",
@@ -651,6 +668,17 @@
         "Semifinal appointments at a continental event go to referees who have been consistent through the group stage, in their decisions, their positioning and the way they manage a game. Zeke earned his place on court with that work, and the club is proud of him.",
         "Many CalHeat members followed the game from home. As one of them put it in the club chat, it was the first time most of us had ever cheered for a referee.",
         "Zeke will be on court again at CalCup XX, from January 29 to 31, 2027, at Centerville Middle School in Fremont. If you would like to start refereeing, test yourself on our <a href=\"refquiz.html\">referee quiz</a> and write to <a href=\"mailto:calcup@calheat.com\">calcup@calheat.com</a>."
+      ]
+    },
+    {
+      date: "October 2026",
+      tag: "Registration",
+      title: "San Diego Team Handball Club enters a men's and a women's team",
+      img: "assets/photos/news-san-diego-2026-10.jpg",
+      alt: "San Diego Team Handball Club crest in front of the Golden Gate Bridge",
+      body: [
+        "San Diego Team Handball Club has registered a men's team and a women's team for CalCup XX, which takes place from January 29 to 31, 2027, at Centerville Middle School in Fremont, and has paid both deposits.",
+        "With San Diego in, seven teams are registered: San Diego and the two host teams, San Francisco CalHeat and CalHeat U21, in the men's tournament, and Army West Point, San Diego, SoCal Handball Club and San Francisco CalHeat in the women's tournament. The current field is on the <a href=\"registered.html\">registered teams</a> page."
       ]
     }
   ];
