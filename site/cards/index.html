@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>CalCup 2027 score cards</title>
+<style>
+  :root { --navy:#0C2138; --deep:#071423; --orange:#F47920; --red:#D62828; --muted:#93A1BC; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--deep); color:#fff; font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; }
+  header { background:var(--navy); border-bottom:3px solid var(--orange); padding:14px 18px; }
+  h1 { margin:0; font-size:18px; }
+  header p { margin:4px 0 0; color:var(--muted); font-size:13px; }
+  main { padding:16px; max-width:980px; margin:0 auto; }
+  .card { background:var(--navy); border:1px solid #2A3958; border-radius:10px; padding:14px; margin-bottom:16px; }
+  .card.old { opacity:.45; }
+  .top { display:flex; justify-content:space-between; gap:10px; align-items:baseline; flex-wrap:wrap; }
+  .title { font-weight:700; font-size:16px; }
+  .meta { color:var(--muted); font-size:12px; }
+  .flag { display:inline-block; background:var(--red); color:#fff; font-size:11px; font-weight:700; padding:2px 8px; border-radius:10px; margin-left:6px; }
+  .rep { display:inline-block; background:#3A4A66; color:#fff; font-size:11px; font-weight:700; padding:2px 8px; border-radius:10px; margin-left:6px; }
+  .imgs { display:flex; gap:10px; margin:12px 0; flex-wrap:wrap; }
+  .imgs a { display:block; }
+  .imgs img { height:260px; border-radius:6px; display:block; }
+  textarea { width:100%; min-height:86px; background:var(--deep); color:#fff; border:1px solid #2A3958; border-radius:6px; padding:8px; font:13px/1.4 inherit; }
+  .btns { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  button, .dl { background:var(--orange); color:var(--navy); border:0; border-radius:6px; padding:8px 12px; font-weight:700; font-size:13px; cursor:pointer; text-decoration:none; }
+  .dl.ghost { background:transparent; color:#fff; border:1px solid #2A3958; }
+  .empty { color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>CalCup 2027 final score cards</h1>
+  <p>Private page for posting to the CalHeat Instagram. Newest first. Save the image, copy the caption, post within 15 minutes of the final whistle.</p>
+</header>
+<main id="list"><p class="empty">Loading…</p></main>
+<script>
+(function () {
+  var list = document.getElementById("list");
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+  function render(m) {
+    var cards = (m && m.cards) || [];
+    if (!cards.length) { list.innerHTML = '<p class="empty">No final score yet. Cards appear here a minute or two after a score is entered in the master file.</p>'; return; }
+    list.innerHTML = cards.map(function (c, i) {
+      var title = "Game " + c.game + ": " + esc(c.teamA) + " " + c.scoreA + ", " + esc(c.teamB) + " " + c.scoreB;
+      var when = new Date(c.createdAt).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"});
+      return '<div class="card' + (c.replacedBy ? ' old' : '') + '">' +
+        '<div class="top"><div class="title">' + title + (c.corrected ? '<span class="flag">CORRECTED</span>' : '') +
+        (c.replacedBy ? '<span class="rep">REPLACED BY VERSION ' + c.replacedBy + '</span>' : '') + '</div>' +
+        '<div class="meta">Version ' + c.version + ' · made ' + esc(when) + '</div></div>' +
+        '<div class="imgs"><a href="' + c.feed + '" target="_blank"><img src="' + c.feed + '" alt="Feed card"></a>' +
+        '<a href="' + c.story + '" target="_blank"><img src="' + c.story + '" alt="Story card"></a></div>' +
+        '<textarea id="cap' + i + '" readonly>' + esc(c.caption) + '</textarea>' +
+        '<div class="btns"><button data-i="' + i + '">Copy caption</button>' +
+        '<a class="dl" href="' + c.feed + '" download>Save feed card</a>' +
+        '<a class="dl ghost" href="' + c.story + '" download>Save story card</a></div></div>';
+    }).join("");
+    list.querySelectorAll("button[data-i]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var t = document.getElementById("cap" + b.getAttribute("data-i"));
+        var done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy caption"; }, 1500); };
+        if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(done, function () { t.select(); document.execCommand("copy"); done(); });
+        else { t.select(); document.execCommand("copy"); done(); }
+      });
+    });
+  }
+  function load() {
+    fetch("manifest.json?t=" + Date.now(), {cache: "no-store"})
+      .then(function (r) { return r.ok ? r.json() : {cards: []}; })
+      .then(render, function () { render({cards: []}); });
+  }
+  load();
+  setInterval(load, 60000);
+})();
+</script>
+</body>
+</html>

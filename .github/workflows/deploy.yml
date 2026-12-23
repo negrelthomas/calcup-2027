@@ -40,12 +40,29 @@ jobs:
           # Team rosters submitted on the site: contacts pushed, accepted rosters merged and written to Rosters Master
           ROSTER_URL: https://calcup-2027.netlify.app/.netlify/functions/roster
         run: node generate.mjs
+      # Final score cards for Instagram (o52, o53). Off until the repository variable CARDS_ON is set
+      # to "on" (GitHub: Settings, Secrets and variables, Actions, Variables). When on, every game that
+      # turns final gets a feed card, a story card and a caption on the private page /cards/, and a
+      # changed score gets a new card flagged CORRECTED. Alert email needs the RESEND_API_KEY secret.
+      - uses: actions/setup-python@v5
+        if: ${{ vars.CARDS_ON == 'on' }}
+        with:
+          python-version: "3.12"
+      - name: Final score cards
+        if: ${{ vars.CARDS_ON == 'on' }}
+        env:
+          CARDS_ON: ${{ vars.CARDS_ON }}
+          CARDS_NOTIFY: ${{ vars.CARDS_NOTIFY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: |
+          python -m pip install --quiet pillow
+          python automation/cards/build_cards.py --changed-flag "$GITHUB_WORKSPACE/changed.flag"
       - name: Commit refreshed data.js (push auto-triggers Netlify)
         run: |
           if [ "$(cat changed.flag 2>/dev/null)" = "1" ]; then
             git config user.name "calcup-bot"
             git config user.email "bot@users.noreply.github.com"
-            git add site/data/data.js
+            git add site/data/data.js site/cards
             git commit -m "auto: refresh tournament data"
             git push
           else

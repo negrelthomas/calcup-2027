@@ -13,3 +13,9 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+
+# Final score cards page (o53): reachable by link only, kept out of search engines.
+[[headers]]
+  for = "/cards/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
