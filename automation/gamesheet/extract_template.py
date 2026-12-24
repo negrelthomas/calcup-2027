@@ -24,7 +24,13 @@ dflt = float(re.search(r'defaultColWidth="([\d.]+)"', xml).group(1))
 MDW = 7  # Calibri 11, the workbook's default font
 cols = [math.floor(((256 * widths.get(c, dflt) + math.floor(128 / MDW)) / 256) * MDW) for c in range(1, NC + 1)]
 rows = [round((ws.row_dimensions[r].height or 15) * 96 / 72, 2) for r in range(1, NR + 1)]
-THEME = {0: "FFFFFF", 1: "000000", 2: "E7E6E6", 3: "44546A", 4: "4472C4", 5: "ED7D31", 6: "A5A5A5", 7: "FFC000", 8: "5B9BD5", 9: "70AD47"}
+# theme colours from the workbook's own theme (Excel index 0 = lt1, 1 = dk1, 2 = lt2, 3 = dk2, then accents)
+_cs = re.search(r'<a:clrScheme.*?</a:clrScheme>', zr("xl/theme/theme1.xml"), re.S).group(0)
+def _tc(n):
+    m = re.search(r'<a:%s>(.*?)</a:%s>' % (n, n), _cs, re.S)
+    v = re.findall(r'(?:val|lastClr)="([0-9A-Fa-f]{6})"', m.group(1)) if m else []
+    return (v[-1] if v else "000000").upper()
+THEME = {i: _tc(n) for i, n in enumerate(["lt1", "dk1", "lt2", "dk2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6"])}
 def color(c):
     if c is None: return None
     if c.type == "rgb" and isinstance(c.rgb, str) and len(c.rgb) >= 6 and c.rgb != "00000000": return "#" + c.rgb[-6:].upper()
