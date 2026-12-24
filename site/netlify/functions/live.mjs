@@ -32,6 +32,8 @@
 //                     stay on their phones and go out after they sign in with the new code.
 //   VOTE_ADMIN_TOKEN  also opens the scorer app, with reset rights
 //   VOTE_SYNC_TOKEN   shared with the GitHub Action, protects op=finals and op=written
+//   LIVE_OPEN         when real games open for scoring: a date, or "now". Default: REAL_OPEN in live-core.js
+//                     (Friday Jan 29, 2027, noon Pacific). Before it only practice games P1 to P3 work.
 //   GITHUB_DISPATCH_TOKEN  fine grained GitHub token, repository calcup-2027 only, Contents read and
 //                     write. Without it nothing is dispatched and the scheduled run picks finals up.
 import { getStore } from "@netlify/blobs";
@@ -102,6 +104,14 @@ export function turnedFinal(prev, line) {
   return !prev || prev.phase !== "end" || prev.a !== line.a || prev.b !== line.b;
 }
 
+// Real games take no entry before the opening time, not even from an organizer. Practice games always do.
+export function realOpenAt() {
+  const v = String(process.env.LIVE_OPEN || "").trim();
+  if (/^now$/i.test(v)) return 0;
+  const t = Date.parse(v);
+  return isFinite(t) ? t : Date.parse(core.REAL_OPEN);
+}
+
 const REPO = process.env.GITHUB_REPO || "negrelthomas/calcup-2027";
 async function notifyFinal(no, line) {
   const tok = process.env.GITHUB_DISPATCH_TOKEN;
@@ -150,7 +160,7 @@ export default async (req) => {
 
     if (op === "all" && req.method === "GET") {
       const s = (await st.get("summary", { type: "json" })) || {};
-      return json({ games: s, serverNow: Date.now() }, 200, 5);
+      return json({ games: s, serverNow: Date.now(), realOpenAt: realOpenAt() }, 200, 5);
     }
 
     if (op === "login" && req.method === "POST") {
@@ -198,6 +208,7 @@ export default async (req) => {
     if (!me) return err(401, "signin", "Sign in again.");
     const no = String((body && body.no) || "");
     if (!GAME_RE.test(no)) return err(400, "bad_game");
+    if ((op === "setup" || op === "push") && !/^P/.test(no) && Date.now() < realOpenAt()) return err(403, "not_open", "Real games are closed until the tournament. Use a practice game.");
     const dev = str(body && body.dev, 40);
     const key = "game/" + no;
 

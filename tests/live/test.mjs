@@ -7,7 +7,7 @@ globalThis.fetch = async (u, o) => {
   sent.push({ u: String(u), h: o.headers, b: JSON.parse(o.body) });
   return fetchMode === "refused" ? { ok: false, status: 401, text: async () => "Bad credentials" } : { ok: true, status: 204, text: async () => "" };
 };
-Object.assign(process.env, { SCORER_PIN: "123456", VOTE_ADMIN_TOKEN: "adm", VOTE_SYNC_TOKEN: "sync", GITHUB_DISPATCH_TOKEN: "ghtok" });
+Object.assign(process.env, { SCORER_PIN: "123456", VOTE_ADMIN_TOKEN: "adm", VOTE_SYNC_TOKEN: "sync", GITHUB_DISPATCH_TOKEN: "ghtok", LIVE_OPEN: "now" });
 const M = await import(process.argv[2]); const h = M.default;
 let pass = 0, fail = 0;
 const t = (name, cond, info) => { if (cond) pass++; else { fail++; console.log("FAIL", name, info === undefined ? "" : JSON.stringify(info).slice(0, 400)); } };
@@ -161,6 +161,7 @@ t("signature still accepted after the window", r.j.accepted.length === 1, r.j);
 const late = ev({ type: "turnover", team: "A", n: 4, t: 2000 }); late.w = realNow() - 60000; // made during the game, sent late
 r = await push("9", [late]);
 t("entry made before the window closed still accepted when it arrives late", r.j.accepted.length === 1, r.j);
+shift += 1000; // the correction comes after the signature, never in the same millisecond
 const adm2 = (await call("login", { body: { pin: "adm", name: "Thomas" } })).j.token;
 await call("setup", { token: adm2, body: { no: "9", dev: "d1" } });
 r = await call("push", { token: adm2, body: { no: "9", dev: "d1", clientNow: Date.now(), events: [goal("A", 9, 2900)] } });
@@ -186,5 +187,23 @@ m = L.sheet(g9.meta, evs.concat([voidOB]), ros, Date.now());
 t("removing a signature does not void the others, sheet back to waiting", m.status === "to_sign" && m.signs.R1.valid && !m.signs.OB, m.status);
 t("no Full time, no signing status", L.sheet({ halfLen: 25 }, [], null, Date.now()).status === "not_started");
 
+// ---------- real games closed before the tournament (Dec 24) ----------
+{
+  const real = Date.now; const at = (iso) => { Date.now = () => Date.parse(iso); };
+  delete process.env.LIVE_OPEN; at("2027-01-10T12:00:00-08:00");
+  const k1 = (await call("login", { body: { pin: "123456", name: "Table 1" } })).j.token, k2 = (await call("login", { body: { pin: "adm", name: "Org" } })).j.token;
+  const before = (await call("game&no=3")).j.events.length;
+  const go = (op, token, no, extra) => call(op, { token, body: { no, dev: "d1", takeover: true, ...extra } });
+  let x = await go("setup", k1, "20", { meta: {} }); t("scorer cannot open a real game before the opening", x.s === 403 && x.j.error === "not_open", x);
+  x = await go("setup", k2, "20", { meta: {} }); t("nor can an organizer", x.s === 403, x);
+  x = await go("push", k1, "3", { events: [goal("A", 7, 100)] }); t("no entry on a real game that already has a log", x.s === 403 && (await call("game&no=3")).j.events.length === before, x);
+  x = await go("setup", k1, "P2", { meta: { halfLen: 25 } }); t("practice game opens", x.s === 200, x);
+  x = await go("push", k1, "P2", { events: [goal("A", 7, 100)] }); t("practice game takes entries", x.s === 200 && x.j.accepted.length === 1, x);
+  x = await go("reset", k2, "20"); t("organizer can still clear a real game", x.s === 200, x);
+  t("opening time is published for the app", (await call("all")).j.realOpenAt === Date.parse("2027-01-29T12:00:00-08:00"));
+  at("2027-01-29T12:00:01-08:00"); x = await go("setup", (await call("login", { body: { pin: "123456", name: "T" } })).j.token, "20", { meta: {} }); t("real games open Friday at noon", x.s === 200, x);
+  process.env.LIVE_OPEN = "2027-01-28T09:00:00-08:00"; at("2027-01-28T10:00:00-08:00"); x = await go("setup", (await call("login", { body: { pin: "123456", name: "T" } })).j.token, "21", { meta: {} }); t("LIVE_OPEN opens earlier", x.s === 200, x);
+  Date.now = real; process.env.LIVE_OPEN = "now";
+}
 console.log(pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

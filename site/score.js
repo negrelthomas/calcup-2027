@@ -35,6 +35,10 @@
   function colorOf(side) {
     var g = G && G.game, jn = g ? (side === "A" ? g.jA : g.jB) : null, id = G.meta[side === "A" ? "teamA" : "teamB"];
     var tj = byTeam[id] && byTeam[id].jersey;
+    if (!g) { // practice game: home kit, and the second kit for the away team when both are the same
+      var kit = function (x) { var t = byTeam[x] || {}; return t.jerseyKit || t.jersey || {}; }, a = kit(G.meta.teamA), b = kit(G.meta.teamB);
+      jn = side === "A" ? a.home : (b.home === a.home ? b.away : b.home);
+    }
     return visible(JCOL[jn] || (tj && (tj.c || JCOL[tj.home])) || (side === "A" ? "#FFFFFF" : "#F47920"));
   }
   // the scoring screen is dark: a black or very dark jersey is shown in mid gray so it stays visible
@@ -66,22 +70,32 @@
     };
   }
 
-  function renderPick() {
+  var realOpen = Date.parse(L.REAL_OPEN); // refreshed from the server on the game list
+  function realLocked() { return Date.now() < realOpen; }
+  function openDay() { return new Date(realOpen).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }); }
+  function askOpen() {
+    fetch(API + "?op=all", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.realOpenAt == null) return; var was = realLocked(); realOpen = j.realOpenAt; if (was !== realLocked() && !G && document.getElementById("gl")) renderPick(true);
+    }).catch(function () {});
+  }
+  function renderPick(again) {
+    var lock = realLocked();
     var list = games.slice().sort(function (a, b) { return a.no - b.no; }).map(function (g) {
       var saved = ls("live-game-" + g.no);
-      return '<button data-no="' + g.no + '"><span class="no">' + g.no + '</span><span class="tt">' + esc(tname(g.teamA)) + ' v ' + esc(tname(g.teamB)) +
+      return '<button data-no="' + g.no + '"' + (lock ? ' disabled' : '') + '><span class="no">' + g.no + '</span><span class="tt">' + esc(tname(g.teamA)) + ' v ' + esc(tname(g.teamB)) +
         '<small>' + esc(g.day + " " + g.time + " · " + (g.division === "W" ? "Women" : "Men") + (g.label ? " · " + g.label : "")) + '</small></span>' +
         (saved && saved.events && saved.events.length ? '<span class="tag live">open</span>' : '') + '</button>';
     }).join("");
     var opts = teams.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.name) + '</option>'; }).join("");
-    $app.innerHTML = topbar() + '<div class="wrap">' +
-      '<div class="card"><h2>Pick the game you are scoring</h2><div class="glist" id="gl">' + (list || '<p class="muted">No games in the schedule yet.</p>') + '</div></div>' +
-      '<div class="card"><h2>Practice game</h2><p class="muted">For training the table crew or scoring a video. Practice games show on the match center as practice and never count.</p>' +
+    var real = '<div class="card' + (lock ? ' locked' : '') + '"><h2>' + (lock ? 'Tournament games' : 'Pick the game you are scoring') + '</h2>' + (lock ? '<p class="lockmsg">Closed until ' + esc(openDay()) + '. Use a practice game for now.</p>' : '') + '<div class="glist" id="gl">' + (list || '<p class="muted">No games in the schedule yet.</p>') + '</div></div>';
+    var prac = '<div class="card"><h2>Practice game</h2><p class="muted">For training the table crew or scoring a video. Practice games show on the match center as practice and never count.</p>' +
       '<label>Home team</label><select id="pa">' + opts + '</select><label>Away team</label><select id="pb">' + opts + '</select>' +
       '<label>Practice slot</label><select id="ps"><option>P1</option><option>P2</option><option>P3</option></select>' +
-      '<div style="margin-top:12px"><button class="btn full" id="pgo">Open practice game</button></div></div>' +
+      '<div style="margin-top:12px"><button class="btn full' + (lock ? ' pri' : '') + '" id="pgo">Open practice game</button></div></div>';
+    $app.innerHTML = topbar() + '<div class="wrap">' + (lock ? prac + real : real + prac) +
       (S.role === "admin" ? '<div class="card" id="reset-card"><h2>Clear a game</h2><p class="muted">Organizers only. Deletes every entry of one game, for example practice games or tests before the tournament. The match center goes back to not started. This cannot be undone.</p><div id="reset-list"><p class="muted">Loading games with entries...</p></div></div>' : '') +
       '<p class="muted">Signed in as ' + esc(S.name) + (S.role === "admin" ? " (organizer)" : "") + ' · <a href="#" id="out">Sign out</a></p></div>';
+    if (!again) askOpen();
     var pb = document.getElementById("pb"); if (pb.options.length > 1) pb.selectedIndex = 1;
     Array.prototype.forEach.call(document.querySelectorAll("#gl button"), function (b) {
       b.onclick = function () {
@@ -185,6 +199,7 @@
     api("push", { no: G.no, dev: dev, clientNow: Date.now(), events: batch }).then(function (j) {
       syncing = false; online = true;
       if (j._status === 401) { toast("Sign in again to keep sending."); ls("live-sess", null); S = null; renderLogin("Your session ended. Your events are kept on this device and sent after you sign in."); return; }
+      if (j._status === 403 && j.error === "not_open") { G.taken = true; G.closed = true; renderGame(); return; }
       if (j._status === 409) { G.taken = true; renderGame(); return; }
       if (j._status === 404) { G.taken = true; G.cleared = true; ls("live-game-" + G.no, null); renderGame(); return; }
       if (j.ok) {
@@ -209,7 +224,7 @@
     var el = document.getElementById("sync"); if (!el) return;
     if (!G) { el.innerHTML = S ? esc(S.name) : ""; return; }
     var n = G.pending.length;
-    el.innerHTML = G.taken ? '<span class="dot off"></span>' + (G.cleared ? 'Cleared' : 'Taken over') : !online ? '<span class="dot off"></span>Offline · ' + n + ' waiting' : n ? '<span class="dot wait"></span>' + n + ' sending' : '<span class="dot"></span>Live';
+    el.innerHTML = G.taken ? '<span class="dot off"></span>' + (G.closed ? 'Closed' : G.cleared ? 'Cleared' : 'Taken over') : !online ? '<span class="dot off"></span>Offline · ' + n + ' waiting' : n ? '<span class="dot wait"></span>' + n + ' sending' : '<span class="dot"></span>Live';
   }
 
   /* ---------- scoring screen ---------- */
@@ -224,7 +239,7 @@
       '</div>' +
       '<div class="phase">Game ' + esc(G.no) + ' · ' + PHASE_TXT[ph] + ' · ' + G.meta.halfLen + ' min halves</div><div class="susp" id="susp"></div>';
     var phaseBtn = { pre: ["Start 1st half", "h1", "pri"], h1: ["Half time", "ht", ""], ht: ["Start 2nd half", "h2", "pri"], h2: ["Full time", "end", ""] }[ph];
-    var taken = G.taken ? '<div class="card" style="margin:10px;border-color:#9C3B35"><b>' + (G.cleared ? 'An organizer cleared this game.' : 'Another device took over this game.') + '</b><p class="muted">Nothing entered here is sent any more. Tap below to go back to the game list.</p><button class="btn ghost full" id="back2">Game list</button></div>' : '';
+    var taken = G.taken ? '<div class="card" style="margin:10px;border-color:#9C3B35"><b>' + (G.closed ? 'Tournament games are closed until ' + esc(openDay()) + '.' : G.cleared ? 'An organizer cleared this game.' : 'Another device took over this game.') + '</b><p class="muted">Nothing entered here is sent any more. Tap below to go back to the game list.</p><button class="btn ghost full" id="back2">Game list</button></div>' : '';
     function col(side) {
       var dis = play && !G.taken ? "" : " disabled";
       var tk = G.taken || !canCorrect() ? " disabled" : "";
@@ -301,7 +316,7 @@
 
   /* ---------- sheets ---------- */
   function openSheet(html) {
-    $sheet.innerHTML = html; $sheet.classList.add("open"); $veil.classList.add("open");
+    $sheet.innerHTML = html; $sheet.scrollTop = 0; $sheet.classList.add("open"); $veil.classList.add("open");
     Array.prototype.forEach.call($sheet.querySelectorAll("[data-close]"), function (b) { b.onclick = closeSheet; });
   }
   function closeSheet() { $sheet.classList.remove("open"); $veil.classList.remove("open"); }
@@ -313,8 +328,7 @@
     if (opts.gkFirst) list = list.filter(function (p) { return p.gk; }).concat(list.filter(function (p) { return !p.gk; }));
     var html = list.map(function (p) { return '<button data-n="' + p.n + '" class="' + (p.gk ? "gk" : "") + '"><b>' + p.n + '</b><small>' + esc(p.name.split(" ").slice(-1)[0]) + (p.gk ? " GK" : "") + '</small></button>'; }).join("");
     if (opts.officials) html += ["A", "B", "C", "D"].map(function (o) { return '<button data-n="' + o + '" class="unk"><b>' + o + '</b><small>Official</small></button>'; }).join("");
-    html += '<button data-n="" class="unk"><b>?</b><small>Unknown</small></button>';
-    return '<div class="players">' + html + '</div><div class="keypad"><input id="othn" inputmode="numeric" maxlength="2" placeholder="Other number"><button class="btn" id="othok">OK</button></div>' +
+    return '<div class="players">' + html + '</div><div class="keypad"><input id="othn" inputmode="numeric" maxlength="2" placeholder="Other number"><button class="btn" id="othok">OK</button><button class="btn unkb" data-n="">Unknown</button></div>' +
       (list.length ? '' : '<p class="hint" style="margin-top:8px">No roster on file for this team yet: type the shirt number.</p>');
   }
   function bindGrid(cb) {
@@ -322,7 +336,14 @@
     document.getElementById("othok").onclick = function () { var v = document.getElementById("othn").value.trim(); if (!/^[0-9]{1,2}$/.test(v)) { toast("Type a shirt number from 0 to 99."); return; } cb(Number(v)); };
   }
 
-  var lastZone = null;
+  // Half court seen from the attack, goal at the top, like the shot map of the match center. Each position
+  // sits where the player stands; shots that have no fixed place are in a row below.
+  function courtHTML() {
+    function b(z, x, y) { return '<button data-z="' + z + '" style="left:' + x + '%;top:' + y + '%">' + zl(z) + '</button>'; }
+    return '<div class="court"><svg viewBox="0 0 300 172" preserveAspectRatio="none" aria-hidden="true"><path d="M37.5 0 A90 80 0 0 0 127.5 80 L172.5 80 A90 80 0 0 0 262.5 0 Z" class="six"/><path d="M0 40 A135 80 0 0 0 127.5 121 L172.5 121 A135 80 0 0 0 300 40" class="nine"/><rect x="127.5" y="0" width="45" height="7" class="goalbox"/></svg>' +
+      b("LW", 11, 19) + b("RW", 89, 19) + b("PV", 50, 47) + b("LB", 18, 76) + b("CB", 50, 83) + b("RB", 82, 76) + '</div>' +
+      '<div class="zones z3">' + [["7M", "7 metre"], ["FB", "Fast break"], ["EN", "Empty net"]].map(function (z) { return '<button data-z="' + z[0] + '">' + z[1] + '</button>'; }).join("") + '</div>';
+  }
   function zl(id) { return id === "EN" ? "E. Net" : id; } // short zone labels on the buttons and in the log
   function action(a, side) {
     var nm = sideName(side);
@@ -330,8 +351,8 @@
       var title = { goal: "Goal", saved: "Shot saved", missed: "Shot missed" }[a];
       var zone = null;
       openSheet('<h2>' + title + ' · ' + esc(nm) + '<button data-close>&times;</button></h2>' +
-        '<p class="hint">' + (a === "saved" ? esc(nm) + ' shot, on target and stopped by the opponent keeper, ' + esc(sideName(side === "A" ? "B" : "A")) + ' (' + esc(keeperLabel(side === "A" ? "B" : "A")) + '), who is credited with the save. ' : a === "missed" ? esc(nm) + ' shot, off target (wide, over, post) or blocked by a defender. It does not count as a save. ' : '') + 'Tap the zone if you saw it, then the ' + esc(nm) + ' shooter.</p>' +
-        '<div class="zones">' + L.ZONES.map(function (z) { return '<button data-z="' + z.id + '">' + zl(z.id) + '</button>'; }).join("") + '</div>' +
+        '<p class="hint">' + (a === "saved" ? esc(nm) + ' shot, on target and stopped by the opponent keeper, ' + esc(sideName(side === "A" ? "B" : "A")) + ' (' + esc(keeperLabel(side === "A" ? "B" : "A")) + '), who is credited with the save. ' : a === "missed" ? esc(nm) + ' shot, off target (wide, over, post) or blocked by a defender. It does not count as a save. ' : '') + 'Tap where the shot came from if you saw it, then the ' + esc(nm) + ' shooter.</p>' +
+        courtHTML() +
         (a === "missed" ? '<div class="opts"><button class="opt on" data-r="missed">Off target</button><button class="opt" data-r="blocked">Blocked</button></div>' : '') +
         playerGrid(side));
       var res = a;

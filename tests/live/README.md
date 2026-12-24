@@ -18,7 +18,7 @@ From this folder:
     npx esbuild entry.mjs --bundle --format=esm --platform=node --alias:@netlify/blobs=./blobs-mock.mjs --outfile=bundle.mjs
     node test.mjs ./bundle.mjs
 
-Expected last line: `66 passed, 0 failed`.
+Expected last line: `75 passed, 0 failed`.
 
 End to end on a copy of the master file, from automation/ (the workbook is only read, scores are
 applied in memory):

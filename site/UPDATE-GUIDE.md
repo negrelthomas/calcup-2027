@@ -35,6 +35,13 @@ Other things you can just say:
 - Spots can be released on the page until Wednesday, January 27, 6 PM Pacific (Netlify variable `DUTY_LOCK`).
 - Course length and video link: `COURSE_TIME` and `VIDEO_URL` at the top of `duty.js`.
 
+## Scoring app before the tournament
+
+- Tournament games take no entry before Friday, January 29, noon Pacific, not even from an organizer. Practice games P1 to P3 always work and never count.
+- To open earlier, set the Netlify variable `LIVE_OPEN` (a date, or `now`) and redeploy.
+- Shots: tap the place on the half court (goal at the top, left and right as the attackers see it), then the shooter. Cards are shown in their full color.
+- Video for the table crews: `assets/video/CalCup_2027_Live_scoring.mp4`. Film it again when the app screens change.
+
 ## Before the event — locking 2027 data
 
 The current data is **2026 as a sample**. Before go-live, replace: `teams` (once the 2027 format/entries lock), `referees`, `volunteers`, and the `games` list (matchups, days, times). Just tell Claude the final schedule and it updates the file.

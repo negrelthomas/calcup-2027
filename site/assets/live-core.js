@@ -33,6 +33,9 @@
   var SIGN_ROLES = { R1: "Referee", R2: "Referee", OA: "Team official A", OB: "Team official A", TK: "Technical official", SK: "Technical official", TD: "USATH Technical Delegate/Official" };
   var SIGN_REQUIRED = ["R1", "R2", "OA", "OB"];
   var CORRECTION_MS = 5 * 60 * 1000; // corrections at the table close 5 minutes after Full time (Thomas, Dec 23)
+  // Real games open for scoring at this time (Thomas, Dec 24): until then only practice games P1 to P3 take
+  // entries. The Netlify variable LIVE_OPEN (a date, or "now") overrides it on the server.
+  var REAL_OPEN = "2027-01-29T12:00:00-08:00";
   var RESULTS = { goal: 1, saved: 1, missed: 1, blocked: 1 };
   var PUNS = { yellow: "Yellow card", "2min": "2 minute suspension", red: "Red card", blue: "Blue card" };
   var PHASES = { h1: 1, ht: 1, h2: 1, end: 1 };
@@ -300,7 +303,7 @@
 
   var api = { ZONES: ZONES, ZONE_LABEL: ZONE_LABEL, PUNS: PUNS, active: active, clock: clock, fmt: fmt, minuteLabel: minuteLabel,
     score: score, stats: stats, suspensions: suspensions, uid: uid, clean: clean, summary: summary, other: other,
-    sheet: sheet, endEvent: endEvent, SIGN_ROLES: SIGN_ROLES, SIGN_REQUIRED: SIGN_REQUIRED, CORRECTION_MS: CORRECTION_MS };
+    sheet: sheet, endEvent: endEvent, SIGN_ROLES: SIGN_ROLES, SIGN_REQUIRED: SIGN_REQUIRED, CORRECTION_MS: CORRECTION_MS, REAL_OPEN: REAL_OPEN };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.LiveCore = api;
 })(typeof window !== "undefined" ? window : this);

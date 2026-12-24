@@ -72,9 +72,11 @@ a.btn{text-decoration:none}
 .act:disabled{opacity:.45}
 .act:active:not(:disabled){background:var(--line2)}
 .act.p{height:66px;font-size:15px;font-weight:700;background:var(--tile2)}
-.act.p:after,.act.c:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px}
+.act.p:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px}
 .act.goal:after{background:#22B07D}.act.save:after{background:#9B7BE0}.act.miss:after{background:#8698AD}
-.act.y:after{background:#F2C200}.act.r:after{background:#E53935}.act.b:after{background:#2F6BEA}
+/* cards in their full color (Thomas, Dec 24) */
+.act.y{background:#F7CE00;border-color:#F7CE00;color:#1A1400}.act.r{background:#D92B2B;border-color:#D92B2B;color:#fff}.act.b{background:#2563EB;border-color:#2563EB;color:#fff}
+.act.c{font-weight:700}.act.y:active:not(:disabled),.act.r:active:not(:disabled),.act.b:active:not(:disabled){filter:brightness(.85)}.act.y:active:not(:disabled){background:#F7CE00}.act.r:active:not(:disabled){background:#D92B2B}.act.b:active:not(:disabled){background:#2563EB}
 .act.k{height:40px;flex-direction:row;justify-content:flex-start;gap:8px;padding:0 10px;background:transparent;border-color:var(--line2);font-size:13px}
 .act.k .kl{flex:none;font-size:10px;font-weight:700;letter-spacing:.1em;color:var(--muted)}
 .act.k .kn{flex:1;min-width:0;text-align:left;font-weight:600}
@@ -120,6 +122,14 @@ a.btn{text-decoration:none}
 .opt.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .zones{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
 .zones button{height:38px;border:1px solid var(--line2);background:var(--tile);color:var(--ink);border-radius:3px;font-size:12px;font-weight:700}
+.court{position:relative;height:168px;margin-bottom:6px;border:1px solid var(--line2);border-radius:4px;background:#16324B;overflow:hidden}
+.court svg{position:absolute;inset:0;width:100%;height:100%}
+.court .six{fill:rgba(244,121,32,.16);stroke:#fff;stroke-width:1.5}.court .nine{fill:none;stroke:#fff;stroke-width:1.5;stroke-dasharray:7 5}.court .goalbox{fill:#D92B2B;stroke:#fff;stroke-width:1}
+.court button{position:absolute;transform:translate(-50%,-50%);width:58px;height:42px;border:1px solid #6C89A8;border-radius:6px;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;font-weight:700}
+.court button.on{background:var(--orange);border-color:var(--orange);color:#1E0E00}
+.zones.z3{grid-template-columns:repeat(3,1fr)}
+.glist button:disabled{opacity:.45;cursor:default}
+.lockmsg{color:#F2C200;font-size:14px;margin:0 0 10px}
 .zones button.on{background:var(--orange);border-color:var(--orange);color:#1E0E00}
 .players{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .players button{border:1px solid var(--line);background:var(--tile);color:var(--ink);border-radius:3px;padding:10px 2px 8px;min-height:62px}
@@ -129,6 +139,8 @@ a.btn{text-decoration:none}
 .players button.unk{background:transparent;border-style:dashed;border-color:var(--line2)}
 .keypad{display:flex;gap:6px;margin-top:10px}
 .keypad input{flex:1}
+.keypad .unkb{border-style:dashed;white-space:nowrap}.keypad input{min-width:0}
+@media (max-height:700px){.court{height:146px}.players button{min-height:52px;padding:7px 2px 6px}.sheet{max-height:92vh}}
 .hint{font-size:12px;color:var(--muted);margin:-2px 0 12px;line-height:1.4}
 .toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-weight:600;padding:10px 16px;border-radius:3px;font-size:14px;z-index:60;display:none;max-width:90vw;pointer-events:none}
 @media (max-width:429px){.g3{gap:5px}.act{font-size:11.5px}.act.p{font-size:14px}.act small{font-size:9px}.act.k{padding:0 8px;gap:6px;font-size:13px}.act.k .kc{display:none}.act.k .kch{display:block}}
