@@ -190,6 +190,12 @@
       if (j.ok) {
         var acc = {}; (j.accepted || []).forEach(function (id) { acc[id] = 1; });
         G.pending = G.pending.filter(function (e) { return !acc[e.id]; });
+        if (j.rejected && j.rejected.length) {
+          var rj = {}; j.rejected.forEach(function (id) { rj[id] = 1; });
+          G.pending = G.pending.filter(function (e) { return !rj[e.id]; });
+          G.events = G.events.filter(function (e) { return !rj[e.id]; });
+          toast("Corrections are closed for this game. Ask the tournament desk."); renderGame();
+        }
         lastOk = Date.now(); save();
         if (G.pending.length) setTimeout(sync, 200);
       }
@@ -221,7 +227,7 @@
     var taken = G.taken ? '<div class="card" style="margin:10px;border-color:#9C3B35"><b>' + (G.cleared ? 'An organizer cleared this game.' : 'Another device took over this game.') + '</b><p class="muted">Nothing entered here is sent any more. Tap below to go back to the game list.</p><button class="btn ghost full" id="back2">Game list</button></div>' : '';
     function col(side) {
       var dis = play && !G.taken ? "" : " disabled";
-      var tk = G.taken ? " disabled" : "";
+      var tk = G.taken || !canCorrect() ? " disabled" : "";
       function b(cls, a, label, sub, d) { return '<button class="act ' + cls + '" data-a="' + a + '" data-s="' + side + '"' + d + '><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>'; }
       var kl = keeperLabel(side), kset = kl !== "not set";
       return '<div class="col"><div class="colhead" style="border-color:' + colorOf(side) + '"><span class="nm">' + esc(sideName(side)) + '</span><span class="to">TO ' + countTO(side) + '/3</span></div>' +
@@ -232,7 +238,7 @@
     }
     $app.innerHTML = topbar(head) + taken + '<div class="cols">' + col("A") + col("B") + '</div>' +
       (phaseBtn && !G.taken ? '<div class="ctl' + (play ? ' two' : '') + '">' + (play ? '<button class="ctlb ' + (c.running ? 'stop' : 'go') + '" id="cpp"><span>' + (c.running ? 'Stop clock' : 'Start clock') + '</span><small>' + (c.running ? 'Referees signal time out' : 'On the referees&rsquo; whistle') + '</small></button>' : '') + '<button class="ctlb ' + (play ? 'ph' : 'start') + '" id="ph"><span>' + phaseBtn[0] + '</span></button></div>' : '') +
-      (ph === "end" ? '<div class="card" style="margin:0 10px 10px"><b>Full time.</b> Check the final score against the score sheet, then export the player stats for the master workbook.<div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" id="exp2">Export CSV</button><a class="btn ghost" href="live.html?game=' + encodeURIComponent(G.no) + '&preview=stats" target="_blank">Match center</a></div></div>' : '') +
+      (ph === "end" ? '<div class="card" style="margin:0 10px 10px" id="ftcard"></div>' : '') +
       (G.taken ? '' : '<div class="lastbar" id="lastbar"></div>') +
       '<div class="log" id="log"></div>' +
       '<div style="margin:0 10px 30px;display:flex;gap:8px"><button class="btn ghost" id="back">Game list</button><a class="btn ghost" href="live.html?game=' + encodeURIComponent(G.no) + '&preview=stats" target="_blank">Match center</a></div>';
@@ -242,7 +248,7 @@
     var ca = document.getElementById("cadj"); if (ca) ca.onclick = adjustSheet;
     document.getElementById("back").onclick = function () { G = null; renderPick(); };
     var b2 = document.getElementById("back2"); if (b2) b2.onclick = function () { G = null; renderPick(); };
-    var e2 = document.getElementById("exp2"); if (e2) e2.onclick = exportCSV;
+    paintFullTime();
     paintSync(); paintLog(); tick();
   }
   function countTO(side) { return L.active(G.events).filter(function (e) { return e.type === "timeout" && e.team === side; }).length; }
@@ -257,6 +263,7 @@
     if (!G) return;
     var c = clk(), el = document.getElementById("clk");
     if (el) { el.textContent = L.fmt(c.now); el.className = "clk" + (!c.running && (c.phase === "h1" || c.phase === "h2") ? " stopped" : "") + (c.running && c.now >= c.halfEnd ? " over" : ""); }
+    if (c.phase === "end") paintCountdown();
     var su = document.getElementById("susp");
     if (su) su.textContent = L.suspensions(G.events, c.now).map(function (s) { return sideName(s.team) + " #" + (s.n == null ? "?" : s.n) + " " + L.fmt(s.left); }).join("   ");
   }
@@ -264,7 +271,7 @@
 
   function phaseTap(p, label) {
     if (p === "ht" || p === "end") {
-      openSheet('<h2>' + esc(label) + '?<button data-close>&times;</button></h2><p class="muted">The clock stops at ' + (p === "ht" ? G.meta.halfLen : G.meta.halfLen * 2) + ':00. Corrections stay possible from the log.</p><button class="btn pri full" id="ok">' + esc(label) + '</button>');
+      openSheet('<h2>' + esc(label) + '?<button data-close>&times;</button></h2><p class="muted">The clock stops at ' + (p === "ht" ? G.meta.halfLen : G.meta.halfLen * 2) + ':00.' + (p === "end" && !G.meta.practice ? ' The final score goes to the site, the standings and the master file.' : '') + ' Corrections stay possible from the log.</p><button class="btn pri full" id="ok">' + esc(label) + '</button>');
       document.getElementById("ok").onclick = function () { closeSheet(); add({ type: "phase", p: p, t: p === "ht" ? G.meta.halfLen * 60 : G.meta.halfLen * 120 }); };
     } else { add({ type: "phase", p: p, t: p === "h1" ? 0 : G.meta.halfLen * 60 }); if (p === "h2") confirmKeepers(); }
   }
@@ -368,13 +375,16 @@
     if (e.type === "gk") return "In goal " + who;
     if (e.type === "phase") return { h1: "Throw off", ht: "Half time", h2: "Second half starts", end: "Full time" }[e.p];
     if (e.type === "clock") return e.a === "adjust" ? "Clock " + (e.d > 0 ? "+" : "") + e.d + " s" : e.a === "stop" ? "Clock stopped" : "Clock started";
+    if (e.type === "sign") return "Game sheet signed: " + (L.SIGN_ROLES[e.role] || e.role) + " " + (e.name || "");
+    if (e.type === "note") return "Remark: " + e.text;
     return e.type;
   }
   // Last entry with a one tap Undo, so a wrong tap is fixed without scrolling the log.
   function paintLast() {
     var bar = document.getElementById("lastbar"); if (!bar || !G) return;
-    var list = L.active(G.events).filter(function (e) { return e.type !== "clock"; });
+    var list = L.active(G.events).filter(function (e) { return e.type !== "clock" && e.type !== "sign" && e.type !== "note"; });
     var e = list[list.length - 1];
+    if (e && !canCorrect()) { bar.innerHTML = ''; bar.style.display = "none"; return; }
     if (!e) { bar.innerHTML = ''; bar.style.display = "none"; return; }
     bar.style.display = "";
     bar.innerHTML = '<span class="lt">Last</span><span class="lw">' + L.fmt(e.t) + ' · ' + (e.team ? '<i style="background:' + colorOf(e.team) + '"></i>' + esc(sideName(e.team)) + ' · ' : '') + esc(describe(e)) + '</span><button class="lu" id="undo">Undo</button>';
@@ -389,7 +399,7 @@
       list.slice(0, 40).map(function (e) {
         var side = e.team ? '<i class="tb" style="background:' + colorOf(e.team) + '"></i><b>' + esc(sideName(e.team)) + '</b> ' : '<i class="tb"></i>';
         return '<div class="ev' + (pend[e.id] ? " pend" : "") + (e.type === "clock" ? " clk-ev" : "") + '"><span class="t">' + L.fmt(e.t) + '</span><span>' + side + esc(describe(e)) + '</span>' +
-          (G.taken ? '' : '<button class="x" data-del="' + e.id + '">Delete</button>') + '</div>';
+          (G.taken || (!canCorrect() && e.type !== "sign" && e.type !== "note") ? '' : '<button class="x" data-del="' + e.id + '">Delete</button>') + '</div>';
       }).join("") + (list.length > 40 ? '<div class="ev muted">Older entries are on the match center.</div>' : '');
     Array.prototype.forEach.call(el.querySelectorAll("[data-del]"), function (b) {
       b.onclick = function () {
@@ -399,6 +409,93 @@
       };
     });
     var ex = document.getElementById("exp"); if (ex) ex.onclick = exportCSV;
+  }
+
+  /* ---------- game sheet and signatures (Dec 23, 2026) ---------- */
+  // Corrections at the table stay open 5 minutes after Full time; organizers can always correct.
+  function closesAt() { var end = G && L.endEvent(G.events); return end ? end.w + L.CORRECTION_MS : null; }
+  function canCorrect() { var c = closesAt(); return !c || (S && S.role === "admin") || Date.now() <= c; }
+  function sheetModel() { var ctx = window.GameSheetView.context(D, G.no, G.meta); return { m: L.sheet(G.meta, G.events, ctx.roster, Date.now()), ctx: ctx }; }
+  function paintCountdown() {
+    var el = document.getElementById("ftcd"); if (!el) return;
+    var c = closesAt(); if (!c) { el.textContent = ""; return; }
+    var left = c - Date.now();
+    if (S && S.role === "admin" && left <= 0) el.textContent = "Correction window over; you can still correct as an organizer.";
+    else if (left > 0) el.textContent = "Corrections close in " + L.fmt(left / 1000) + ".";
+    else if (el.getAttribute("data-closed") !== "1") { el.setAttribute("data-closed", "1"); el.textContent = "Corrections closed. Ask the tournament desk for any change."; renderGame(); }
+  }
+  function paintFullTime() {
+    var el = document.getElementById("ftcard"); if (!el) return;
+    var m = sheetModel().m;
+    var st = { to_sign: "waiting for signatures", resign: "changed after signing, sign again", signed: "signed" }[m.status] || "";
+    var need = L.SIGN_REQUIRED.filter(function (r) { return !(m.signs[r] && m.signs[r].valid); }).length;
+    el.innerHTML = '<b>Full time ' + m.score.A + ' : ' + m.score.B + '.</b> ' + (G.meta.practice ? 'Practice game, nothing goes to the site.' : 'The score goes to the site, the standings and the master file within a few minutes.') +
+      '<p class="muted" style="margin:8px 0 0"><span id="ftcd"></span> Game sheet ' + esc(st) + (need ? ' (' + need + ' of 4 required signatures missing)' : '') + '.</p>' +
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" id="gsopen">Game sheet and signatures</button><button class="btn ghost" id="exp2">Export CSV</button><a class="btn ghost" href="live.html?game=' + encodeURIComponent(G.no) + '&preview=stats" target="_blank">Match center</a></div>';
+    document.getElementById("gsopen").onclick = openGameSheet;
+    document.getElementById("exp2").onclick = exportCSV;
+    var c = closesAt(); if (c && Date.now() > c) document.getElementById("ftcd").setAttribute("data-closed", "1");
+    paintCountdown();
+  }
+  var $gs = null;
+  function openGameSheet() {
+    if (!$gs) { $gs = document.createElement("div"); $gs.className = "gs gs-over"; document.body.appendChild($gs); }
+    $gs.style.display = "block"; document.body.style.overflow = "hidden";
+    paintGameSheet();
+  }
+  function closeGameSheet() { if ($gs) $gs.style.display = "none"; document.body.style.overflow = ""; if (G) renderGame(); }
+  function paintGameSheet() {
+    if (!$gs || $gs.style.display === "none" || !G) return;
+    var x = sheetModel(), m = x.m, c = closesAt(), left = c ? c - Date.now() : 0;
+    var top = '<div class="gs-bar"><span class="t">Game sheet · Game ' + esc(G.no) + '</span><button class="btn-link" id="gsback">Back to scoring</button></div><div class="stripe"></div>';
+    var help = '<div class="notice' + (m.status === "signed" ? ' ok' : m.status === "resign" ? ' bad' : '') + '">' + (m.status === "signed" ? '<b>Signed.</b> The sheet is complete. A correction made now asks for new signatures.' :
+      m.status === "resign" ? '<b>The score or a punishment changed after signing.</b> The people marked Sign again check the sheet and sign again.' :
+      '<b>Check the sheet with the referees, then each person taps Sign.</b> Both referees and both team officials A are required; the technical officials and the USATH technical delegate sign if present.') +
+      (c ? (left > 0 || (S && S.role === "admin") ? ' Corrections: tap Back to scoring' + (left > 0 ? ' (' + L.fmt(left / 1000) + ' left)' : '') + '.' : ' Corrections are closed; signatures and remarks stay open.') : '') + '</div>';
+    var acts = '<div class="btns noprint" style="margin:0 0 12px"><button class="btn other" id="gsnote">Add remark</button><button class="btn secondary" id="gsprint">Print</button></div>';
+    $gs.innerHTML = top + '<div class="wrap">' + help + acts + window.GameSheetView.html(m, x.ctx, { mode: "sign" }) + '</div>';
+    window.GameSheetView.fit($gs);
+    document.getElementById("gsback").onclick = closeGameSheet;
+    document.getElementById("gsprint").onclick = function () { window.print(); };
+    document.getElementById("gsnote").onclick = noteSheet;
+    Array.prototype.forEach.call($gs.querySelectorAll("[data-sign]"), function (b) { b.onclick = function () { signPad(b.getAttribute("data-sign"), x.ctx); }; });
+    Array.prototype.forEach.call($gs.querySelectorAll("[data-unsign]"), function (b) {
+      b.onclick = function () {
+        var s = m.signs[b.getAttribute("data-unsign")]; if (!s) return;
+        var p = padBox('<h2>Remove this signature?</h2><p>' + esc(s.name) + '. The removal stays in the log.</p><div class="btns"><button class="btn neg" id="uok">Remove signature</button><button class="btn-link" id="ux">Cancel</button></div>');
+        p.querySelector("#ux").onclick = function () { p.remove(); };
+        p.querySelector("#uok").onclick = function () { add({ type: "void", ref: s.id, t: Math.round(clk().now) }); p.remove(); paintGameSheet(); };
+      };
+    });
+  }
+  function padBox(inner) {
+    var p = document.createElement("div"); p.className = "pad"; p.innerHTML = '<div class="box">' + inner + '</div>'; $gs.appendChild(p); return p;
+  }
+  function noteSheet() {
+    var p = padBox('<h2>Remark</h2><label for="nt">Written on the game sheet, for example an injury, a protest or a correction agreed with the referees</label><textarea id="nt" rows="3" maxlength="400"></textarea>' +
+      '<div class="btns" style="margin-top:12px"><button class="btn pos" id="ntok">Save remark</button><button class="btn-link" id="ntx">Cancel</button></div>');
+    p.querySelector("#ntx").onclick = function () { p.remove(); };
+    p.querySelector("#ntok").onclick = function () { var v = p.querySelector("#nt").value.trim(); if (!v) return; add({ type: "note", text: v, t: Math.round(clk().now) }); p.remove(); paintGameSheet(); };
+  }
+  function signPad(role, ctx) {
+    var names = { R1: ctx.refs[0], R2: ctx.refs[1], OA: ctx.officials.A.A, OB: ctx.officials.B.A, TK: ctx.table[0], SK: ctx.table[1], TD: ctx.td };
+    var title = { R1: "Referee", R2: "Referee", OA: "Off.A " + ctx.nameA, OB: "Off.A " + ctx.nameB, TK: "Technical official", SK: "Technical official", TD: "USATH Technical Delegate/Official" }[role];
+    var p = padBox('<h2>' + esc(title) + '</h2><label for="sn">Name</label><input id="sn" value="' + esc(names[role] || "") + '" maxlength="60" autocomplete="off">' +
+      '<label>Sign with a finger</label><canvas id="sc" width="560" height="180"></canvas>' +
+      '<div class="btns"><button class="btn pos" id="sok" disabled>Save signature</button><button class="btn neg" id="sclr">Clear</button><button class="btn-link" id="sx">Cancel</button></div>');
+    var cv = p.querySelector("#sc"), cx = cv.getContext("2d"), drawn = false, down = false, last = null;
+    cx.lineWidth = 3; cx.lineCap = "round"; cx.lineJoin = "round"; cx.strokeStyle = "#121926";
+    function pt(ev) { var r = cv.getBoundingClientRect(); return { x: (ev.clientX - r.left) * cv.width / r.width, y: (ev.clientY - r.top) * cv.height / r.height }; }
+    cv.addEventListener("pointerdown", function (ev) { down = true; last = pt(ev); try { cv.setPointerCapture(ev.pointerId); } catch (e) {} ev.preventDefault(); });
+    cv.addEventListener("pointermove", function (ev) { if (!down) return; var q = pt(ev); cx.beginPath(); cx.moveTo(last.x, last.y); cx.lineTo(q.x, q.y); cx.stroke(); last = q; if (!drawn) { drawn = true; p.querySelector("#sok").disabled = false; } });
+    cv.addEventListener("pointerup", function () { down = false; });
+    p.querySelector("#sclr").onclick = function () { cx.clearRect(0, 0, cv.width, cv.height); drawn = false; p.querySelector("#sok").disabled = true; };
+    p.querySelector("#sx").onclick = function () { p.remove(); };
+    p.querySelector("#sok").onclick = function () {
+      var nm = p.querySelector("#sn").value.trim(); if (!nm) { toast("Enter the name."); return; }
+      add({ type: "sign", role: role, name: nm, sig: cv.toDataURL("image/png"), t: Math.round(clk().now) });
+      p.remove(); paintGameSheet(); toast("Signature saved");
+    };
   }
 
   function exportCSV() {

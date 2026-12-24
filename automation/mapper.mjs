@@ -66,6 +66,51 @@ export function mapTeamStyles(sheets){
   return [];
 }
 
+// Scores from the scoring app (live function, op=finals) into Games Schedule, cols "Score Team A/B".
+// games   = { "12": {a, b, phase:"end", teamA, teamB} }   games at Full time in the app
+// written = { "12": {a, b} }                               scores this pipeline already wrote
+// Rules: an empty pair of cells takes the app score. Cells that still hold what the pipeline wrote
+// take a later app correction. Anything else was typed by hand and wins: the app score is reported,
+// never written. Teams must match the workbook row (sides swapped are turned around), so a score is
+// never written to the wrong game. Returns { writes, apply(), record, notes, warnings }.
+export function planAppScores(sheets, games, written){
+  const rows=sheets["Games Schedule"]; const {r,idx}=findHeader(rows,["Game #","NameTeam A","NameTeam B","Score Team A","Score Team B"]);
+  const cA=idx["Score Team A"], cB=idx["Score Team B"];
+  const out={ writes:[], record:{}, notes:[], warnings:[], cells:[] };
+  const empty=(v)=>v==null||String(v).trim()==="";
+  const known=(x)=>!!x&&!/^tbd-/.test(x);
+  const byNo={};
+  for(let i=r+1;i<rows.length;i++){ const no=(rows[i]||[])[idx["Game #"]]; if(!empty(no)&&!isNaN(Number(no))) byNo[String(Number(no))]=i; }
+  for(const no of Object.keys(games||{}).sort((x,y)=>Number(x)-Number(y))){
+    const g=games[no];
+    if(!g||g.practice||g.phase!=="end"||!/^[0-9]{1,3}$/.test(no)) continue;
+    const i=byNo[String(Number(no))];
+    if(i==null){ out.warnings.push("Game "+no+": in the scoring app but not in Games Schedule, score not written."); continue; }
+    let a=Number(g.a), b=Number(g.b), swapped=false;
+    if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b<0||a>99||b>99){ out.warnings.push("Game "+no+": app score "+g.a+"-"+g.b+" is not valid, not written."); continue; }
+    const row=rows[i];
+    const rowA=idOf(row[idx["NameTeam A"]]), rowB=idOf(row[idx["NameTeam B"]]);
+    if(!rowA||!rowB){ out.warnings.push("Game "+no+": teams not set in Games Schedule yet ("+(row[idx["NameTeam A"]]||"TBD")+" v "+(row[idx["NameTeam B"]]||"TBD")+"), score "+a+"-"+b+" waits for the next run."); continue; }
+    if(known(g.teamA)&&known(g.teamB)){
+      if(g.teamA===rowB&&g.teamB===rowA&&rowA!==rowB){ [a,b]=[b,a]; swapped=true; }
+      else if(!(g.teamA===rowA&&g.teamB===rowB)){ out.warnings.push("Game "+no+": app has "+g.teamA+" v "+g.teamB+", workbook has "+rowA+" v "+rowB+". Score "+g.a+"-"+g.b+" not written, check the game number."); continue; }
+    } else out.notes.push("Game "+no+": app opened before the teams were known, matched on the game number.");
+    const curA=row[cA], curB=row[cB], mine=(written||{})[no];
+    const same=(x,y)=>!empty(x)&&!empty(y)&&Number(x)===a&&Number(y)===b;
+    const ours=mine&&!empty(curA)&&!empty(curB)&&Number(curA)===mine.a&&Number(curB)===mine.b;
+    if(same(curA,curB)){ if(!mine||mine.a!==a||mine.b!==b) out.record[no]={a,b}; continue; }
+    if(swapped) out.notes.push("Game "+no+": app had the sides swapped, score turned around.");
+    if(empty(curA)&&empty(curB)) out.notes.push("Game "+no+": "+a+"-"+b+" from the app.");
+    else if(ours) out.notes.push("Game "+no+": corrected in the app from "+curA+"-"+curB+" to "+a+"-"+b+".");
+    else { out.warnings.push("Game "+no+": workbook has "+(empty(curA)?"_":curA)+"-"+(empty(curB)?"_":curB)+" typed by hand, app says "+a+"-"+b+". Workbook kept."); continue; }
+    if(cB===cA+1) out.writes.push({ sheet:"Games Schedule", r0:i, r1:i, c0:cA, c1:cB, values:[[a,b]] });
+    else out.writes.push({ sheet:"Games Schedule", r0:i, r1:i, c0:cA, c1:cA, values:[[a]] },{ sheet:"Games Schedule", r0:i, r1:i, c0:cB, c1:cB, values:[[b]] });
+    out.cells.push({i,a,b}); out.record[no]={a,b};
+  }
+  out.apply=()=>{ out.cells.forEach(c=>{ rows[c.i][cA]=c.a; rows[c.i][cB]=c.b; }); };
+  return out;
+}
+
 export function mapGames(sheets){
   const rows=sheets["Games Schedule"]; const {r,idx}=findHeader(rows,["Game #","NameTeam A","NameTeam B","Score Team A"]);
   const out=[];

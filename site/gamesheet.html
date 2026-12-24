@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Game sheet | CalCup 2027</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="assets/gamesheet.css">
+<style>html,body{margin:0;background:#edeff3}</style>
+</head>
+<body class="gs">
+<!-- CalCup game sheet for the tournament desk (Dec 23, 2026).
+     gamesheet.html?game=12      live sheet of game 12 from the scoring log, refreshed every 10 s, printable
+                                 (if the scoring phone fails: print it and continue on paper)
+     gamesheet.html?day=Fri      backup paper sheets for every game of the day, prefilled from data.js, one per page
+     gamesheet.html?all=1        backup paper sheets for every game
+     Signatures show only on a device signed in to the scorer app (score.html); others see "Signed". -->
+<div class="gs-bar noprint"><span class="t">Game sheet</span><span class="btns"><button class="btn secondary" id="pr">Print</button></span></div>
+<div class="stripe noprint"></div>
+<div class="wrap" id="out"><p>Loading…</p></div>
+<script src="data/data.js"></script>
+<script src="assets/live-core.js"></script>
+<script src="assets/gamesheet-template.js"></script>
+<script src="assets/gamesheet-view.js"></script>
+<script>
+(function () {
+  var D = window.CALCUP || {}, L = window.LiveCore, V = window.GameSheetView;
+  var q = new URLSearchParams(location.search), out = document.getElementById("out");
+  document.getElementById("pr").onclick = function () { window.print(); };
+  var sess = null; try { sess = JSON.parse(localStorage.getItem("live-sess") || "null"); } catch (e) {}
+  function picker() {
+    var days = {}; (D.games || []).forEach(function (g) { (days[g.day] = days[g.day] || []).push(g); });
+    out.innerHTML = '<div class="gsheet"><h1>Game sheets</h1><p class="small">Open a game to follow its sheet live or print it. Backup paper sheets are prefilled with teams, rosters, officials and referees.</p>' +
+      '<h3>Backup paper sheets</h3><div class="btns">' + Object.keys(days).map(function (d) { return '<a class="btn other" href="?day=' + encodeURIComponent(d) + '">Print ' + V.esc(d) + ' (' + days[d].length + ')</a>'; }).join("") + '<a class="btn secondary" href="?all=1">Print all</a></div>' +
+      '<h3>Games</h3><table><thead><tr><th class="c">Game</th><th>Day</th><th>Teams</th><th></th></tr></thead><tbody>' + (D.games || []).map(function (g) {
+        var c = V.context(D, g.no); return '<tr><td class="c">' + g.no + '</td><td>' + V.esc(g.day + " " + g.time) + '</td><td>' + V.esc(c.nameA + " v " + c.nameB) + '</td><td><a href="?game=' + g.no + '">Open</a></td></tr>'; }).join("") + '</tbody></table></div>';
+  }
+  function blank(list) {
+    var empty = L.sheet({ halfLen: 25 }, [], null, Date.now());
+    out.innerHTML = list.map(function (g, i) { return V.html(empty, V.context(D, g.no), { mode: "blank", pageBreak: i < list.length - 1 }); }).join(""); V.fit(out);
+  }
+  function live(no) {
+    var url = "/.netlify/functions/live?op=game&no=" + encodeURIComponent(no) + (sess ? "&k=" + Date.now() : "");
+    fetch(url, { headers: sess ? { Authorization: "Bearer " + sess.token } : {} }).then(function (r) { return r.json(); }).then(function (j) {
+      var ctx = V.context(D, no, j.meta);
+      if (!j.exists) { out.innerHTML = '<div class="notice">Game ' + V.esc(no) + ' has no entries in the scoring app yet. The backup sheet is below.</div>' + V.html(L.sheet({ halfLen: 25 }, [], null, Date.now()), ctx, { mode: "blank" }); V.fit(out); return; }
+      var off = j.serverNow - Date.now();
+      var evs = j.events.map(function (e) { var c = Object.assign({}, e); c.w = e.w - off; return c; });
+      var m = L.sheet(j.meta, evs, ctx.roster, Date.now());
+      var tag = '<div class="notice noprint">' + (j.scorer ? 'Scored by ' + V.esc(j.scorer) + '. ' : '') + 'Updated ' + new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" }) + ', every 10 seconds. If the scoring phone stops, print this page and continue on paper.</div>';
+      out.innerHTML = tag + V.html(m, ctx, { mode: "live" }); V.fit(out);
+    }).catch(function () { out.innerHTML = '<div class="notice bad">Could not reach the scoring log. Check the connection, or print the backup sheet: <a href="gamesheet.html">backup sheets</a>.</div>'; });
+  }
+  if (q.get("game")) { live(q.get("game")); setInterval(function () { if (!window.matchMedia("print").matches) live(q.get("game")); }, 10000); }
+  else if (q.get("all")) blank(D.games || []);
+  else if (q.get("day")) blank((D.games || []).filter(function (g) { return g.day === q.get("day"); }));
+  else picker();
+})();
+</script>
+</body>
+</html>

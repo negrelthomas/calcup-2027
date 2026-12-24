@@ -76,6 +76,44 @@ async function siteRosters(sheets){
     console.log("Rosters written to the workbook: "+Object.keys(done).join(", "));
   }catch(e){ console.warn("ROSTER WORKBOOK WRITE FAILED (site and data.js still use the site rosters): "+e.message); }
 }
+// Scores from the scoring app (Dec 23, 2026). Every run, whatever started it (Full time dispatch,
+// schedule or a manual run), reads the games at Full time from the live function, writes their
+// scores into Games Schedule unless a score was typed by hand, then reads back Games Schedule and
+// the Standings Engine so standings, the playoff bracket and data.js follow. Never blocks the deploy.
+// LIVE_FINALS_FILE (tests): read the finals from a file and change the workbook in memory only.
+const LIVE_URL=process.env.LIVE_URL||"https://calcup-2027.netlify.app/.netlify/functions/live";
+async function appScores(sheets){
+  const file=process.env.LIVE_FINALS_FILE, local=process.argv.indexOf("--local")>=0;
+  const tok=process.env.VOTE_SYNC_TOKEN;
+  if(!file&&local){ console.log("App scores skipped (local run without LIVE_FINALS_FILE)."); return; }
+  if(!file&&!tok){ console.log("App scores skipped (no VOTE_SYNC_TOKEN)."); return; }
+  const call=async(op,body)=>{ const r=await fetch(LIVE_URL+"?op="+op,{method:body?"POST":"GET",
+    headers:{"Content-Type":"application/json","x-sync-token":tok},body:body?JSON.stringify(body):undefined});
+    const t=await r.text(); if(!r.ok) throw new Error(op+" "+r.status+" "+t.slice(0,200)); return JSON.parse(t); };
+  let feed;
+  try{ feed=file?JSON.parse(readFileSync(file,"utf8")):await call("finals"); }
+  catch(e){ console.warn("App scores not read, workbook scores used as they are: "+e.message); return; }
+  // Up to 3 passes: a score written for a group or semi final game names the teams of the next
+  // playoff game, which can then take its own score in the same run.
+  for(let pass=1;pass<=3;pass++){
+    const plan=M.planAppScores(sheets, feed.games||{}, feed.written||{});
+    plan.notes.forEach(n=>console.log("App score: "+n));
+    const last=!plan.writes.length||pass===3; // warnings once, from the final state
+    if(last) plan.warnings.forEach(w=>console.warn("APP SCORE: "+w));
+    if(file){ plan.apply(); Object.assign(feed.written=feed.written||{}, plan.record); if(!plan.writes.length) return; console.log("Test run: "+plan.writes.length+" range(s) applied in memory only."); continue; }
+    if(Object.keys(plan.record).length&&!plan.writes.length){ try{ await call("written",{written:plan.record}); }catch(e){ console.warn("App score ledger not updated: "+e.message); } }
+    if(!plan.writes.length) return;
+    plan.apply(); // data.js shows the app score even if the workbook write below fails
+    try{
+      const {writeGraph,readGraph}=await import("./graph.mjs");
+      await writeGraph(plan.writes);
+      await call("written",{written:plan.record});
+      Object.assign(feed.written=feed.written||{}, plan.record);
+      console.log("App scores written to Games Schedule: "+Object.keys(plan.record).join(", "));
+      Object.assign(sheets, await readGraph(["Games Schedule","Standings Engine"]));
+    }catch(e){ console.warn("APP SCORE WORKBOOK WRITE FAILED (data.js shows the app score, standings wait for the next run): "+e.message); return; }
+  }
+}
 async function getSheets(names){
   const li=process.argv.indexOf("--local");
   if(li>=0){ const {readLocal}=await import("./readLocal.mjs"); return readLocal(process.argv[li+1],names); }
@@ -98,6 +136,8 @@ async function getSheets(names){
   // merge accepted rosters into Rosters Master (in memory, before anything is mapped) and write
   // them back to the workbook. Never blocks the deploy.
   await siteRosters(sheets);
+  // Scores from the scoring app into Games Schedule, then standings read back. Never blocks the deploy.
+  await appScores(sheets);
   const model={
     teams: M.mapTeams(sheets), games: M.mapGames(sheets),
     standings: M.mapStandings(sheets), scorers: M.mapScorers(sheets), referees: M.mapReferees(sheets),

@@ -16,6 +16,9 @@
      p     phase: h1 | ht | h2 | end
      a     clock action: start | stop | adjust ; d = seconds to add (adjust)
      ref   id of the event a void cancels
+     sign  game sheet signature (Dec 23, 2026): role R1 R2 (referees), OA OB (team official A of team A
+           and of team B), TK SK (timekeeper, scorekeeper); name; sig = PNG data URL of the signature
+     note  remark on the game sheet: text
 */
 (function (root) {
   var ZONES = [
@@ -26,7 +29,10 @@
   ];
   // BT (breakthrough) is no longer offered at the table (Dec 20) but stays readable for older entries.
   var ZONE_LABEL = { BT: "Breakthrough" }; ZONES.forEach(function (z) { ZONE_LABEL[z.id] = z.label; });
-  var TYPES = { phase: 1, clock: 1, shot: 1, pun: 1, timeout: 1, turnover: 1, gk: 1, void: 1 };
+  var TYPES = { phase: 1, clock: 1, shot: 1, pun: 1, timeout: 1, turnover: 1, gk: 1, void: 1, sign: 1, note: 1 };
+  var SIGN_ROLES = { R1: "Referee", R2: "Referee", OA: "Team official A", OB: "Team official A", TK: "Technical official", SK: "Technical official", TD: "USATH Technical Delegate/Official" };
+  var SIGN_REQUIRED = ["R1", "R2", "OA", "OB"];
+  var CORRECTION_MS = 5 * 60 * 1000; // corrections at the table close 5 minutes after Full time (Thomas, Dec 23)
   var RESULTS = { goal: 1, saved: 1, missed: 1, blocked: 1 };
   var PUNS = { yellow: "Yellow card", "2min": "2 minute suspension", red: "Red card", blue: "Blue card" };
   var PHASES = { h1: 1, ht: 1, h2: 1, end: 1 };
@@ -207,6 +213,14 @@
     var o = { id: id, type: e.type, t: Math.max(0, Math.min(10800, Math.round(Number(e.t) || 0))), w: Number(e.w) || 0 };
     if (e.type === "void") { if (!/^[a-z0-9-]{6,40}$/i.test(String(e.ref || ""))) return null; o.ref = String(e.ref); return o; }
     if (e.type === "phase") { if (!PHASES[e.p]) return null; o.p = e.p; return o; }
+    if (e.type === "sign") {
+      if (!SIGN_ROLES[e.role]) return null; o.role = e.role;
+      o.name = String(e.name == null ? "" : e.name).replace(/[<>]/g, "").trim().slice(0, 60);
+      var sig = String(e.sig || "");
+      if (!/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(sig) || sig.length > 60000) return null;
+      o.sig = sig; return o;
+    }
+    if (e.type === "note") { var tx = String(e.text == null ? "" : e.text).replace(/[<>]/g, "").trim().slice(0, 400); if (!tx) return null; o.text = tx; return o; }
     if (e.type === "clock") {
       if (["start", "stop", "adjust"].indexOf(e.a) < 0) return null; o.a = e.a;
       if (e.a === "adjust") o.d = Math.max(-600, Math.min(600, Math.round(Number(e.d) || 0)));
@@ -222,6 +236,62 @@
     return o;
   }
 
+  /* Full time entry still standing (a voided Full time reopens the game), or null. */
+  function endEvent(events) {
+    var end = null;
+    activeBySeq(events).forEach(function (e) { if (e.type === "phase") end = e.p === "end" ? e : null; });
+    return end;
+  }
+  /* Entries that change what the game sheet records. A signature counts only if none of these came after it. */
+  function sheetRelevant(e, byId) {
+    if (e.type === "void") { var r = byId[e.ref]; return !!r && sheetRelevant(r, byId); }
+    return (e.type === "shot" && e.r === "goal") || e.type === "pun" || e.type === "timeout" || e.type === "phase";
+  }
+
+  /* Everything the official game sheet shows. roster: {A:[{n,name,pos}], B:[...]}; officials: {A:{A:"name"},B:{...}} */
+  function sheet(meta, events, roster, now) {
+    var H = (meta && meta.halfLen ? meta.halfLen : 30) * 60;
+    var list = active(events), byId = {};
+    (events || []).forEach(function (e) { byId[e.id] = e; });
+    var c = clock(meta, events, now), sc = score(events);
+    var out = { score: sc, half: score(events.filter(function (e) { return e.t < H; })), phase: c.phase, clock: c.now, H: H,
+      players: { A: {}, B: {} }, officials: { A: {}, B: {} }, timeouts: { A: [], B: [] }, goals: [], unknown: { A: 0, B: 0 }, notes: [], signs: {}, end: null };
+    var names = { A: {}, B: {} };
+    ["A", "B"].forEach(function (s) { ((roster && roster[s]) || []).forEach(function (p) { names[s][p.n] = p; }); });
+    function P(team, n) {
+      var k = String(n), m = out.players[team];
+      if (!m[k]) { var r = names[team][n]; m[k] = { n: n, name: r ? r.name : "", gk: !!(r && r.gk), g: 0, m7g: 0, m7: 0, y: [], s2: [], red: null, blue: null }; }
+      return m[k];
+    }
+    ["A", "B"].forEach(function (s) { ((roster && roster[s]) || []).forEach(function (p) { P(s, p.n); }); });
+    list.forEach(function (e) {
+      if (e.type === "shot") {
+        if (e.n == null) { if (e.r === "goal") out.unknown[e.team]++; }
+        else { var p = P(e.team, e.n); if (e.z === "7M") { p.m7++; if (e.r === "goal") p.m7g++; } if (e.r === "goal") p.g++; }
+        if (e.r === "goal") { var last = out.goals[out.goals.length - 1] || { A: 0, B: 0 }; var g = { t: e.t, team: e.team, n: e.n, A: last.A, B: last.B }; g[e.team]++; out.goals.push(g); }
+      } else if (e.type === "pun") {
+        var tgt;
+        if (typeof e.n === "string" && /^[A-D]$/.test(e.n)) { tgt = out.officials[e.team][e.n] || (out.officials[e.team][e.n] = { y: [], s2: [], red: null, blue: null }); }
+        else if (e.n == null) return; else tgt = P(e.team, e.n);
+        if (e.k === "yellow") tgt.y.push(e.t); else if (e.k === "2min") tgt.s2.push(e.t); else if (e.k === "red") tgt.red = e.t; else if (e.k === "blue") tgt.blue = e.t;
+      } else if (e.type === "timeout") out.timeouts[e.team].push(e.t);
+      else if (e.type === "note") out.notes.push({ text: e.text, w: e.w });
+    });
+    var lastW = 0;
+    (events || []).forEach(function (e) { if (sheetRelevant(e, byId) && (e.w || 0) > lastW) lastW = e.w || 0; });
+    var gone = {}; (events || []).forEach(function (e) { if (e.type === "void" && e.ref) gone[e.ref] = 1; });
+    (events || []).filter(function (e) { return e.type === "sign" && !gone[e.id]; }).sort(function (a, b) { return (a.w || 0) - (b.w || 0); })
+      .forEach(function (e) { out.signs[e.role] = { name: e.name, sig: e.sig, w: e.w, id: e.id, valid: (e.w || 0) >= lastW }; });
+    var end = endEvent(events);
+    if (end) out.end = { w: end.w, closes: end.w + CORRECTION_MS };
+    out.signed = !!end && SIGN_REQUIRED.every(function (r) { return out.signs[r] && out.signs[r].valid; });
+    out.status = !end ? (c.phase === "pre" ? "not_started" : "in_play") : out.signed ? "signed" : SIGN_REQUIRED.some(function (r) { return out.signs[r] && !out.signs[r].valid; }) ? "resign" : "to_sign";
+    ["A", "B"].forEach(function (s) {
+      out.players[s] = Object.keys(out.players[s]).map(function (k) { return out.players[s][k]; }).sort(function (a, b) { return Number(a.n) - Number(b.n); });
+    });
+    return out;
+  }
+
   /* One line per game for the schedule and the live strip. */
   function summary(meta, events, now) {
     var c = clock(meta, events, now), sc = score(events);
@@ -229,7 +299,8 @@
   }
 
   var api = { ZONES: ZONES, ZONE_LABEL: ZONE_LABEL, PUNS: PUNS, active: active, clock: clock, fmt: fmt, minuteLabel: minuteLabel,
-    score: score, stats: stats, suspensions: suspensions, uid: uid, clean: clean, summary: summary, other: other };
+    score: score, stats: stats, suspensions: suspensions, uid: uid, clean: clean, summary: summary, other: other,
+    sheet: sheet, endEvent: endEvent, SIGN_ROLES: SIGN_ROLES, SIGN_REQUIRED: SIGN_REQUIRED, CORRECTION_MS: CORRECTION_MS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.LiveCore = api;
 })(typeof window !== "undefined" ? window : this);

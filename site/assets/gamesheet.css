@@ -1,0 +1,78 @@
+/* CalCup game sheet (Dec 23, 2026): the official match record, shown on the scorer phone for signatures,
+   on the tournament desk and on paper. Styled to the USA Team Handball design system (navy, red, white;
+   Barlow Condensed uppercase on square buttons with the diagonal cut; action buttons green, red, navy by
+   meaning). Everything is scoped under .gs so the scorer app's own dark styles are untouched. */
+.gs{--navy:#0a1d45;--navy-2:#163b7c;--red:#e4002b;--red-text:#c1001d;--ink:#121926;--muted:#586274;--line:#d5dae2;--surface:#fff;--page:#edeff3;--tint:#e6eaf2;
+  --ok-bg:#e5f4ea;--ok:#0c6a33;--warn-bg:#fff3dc;--warn:#8a4a00;--bad-bg:#fde7ea;--bad:#a1001b;--cut:10px;
+  --fd:'Barlow Condensed','Arial Narrow','Roboto Condensed',sans-serif;--fb:Barlow,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  font-family:var(--fb);font-size:15px;line-height:1.4;color:var(--ink);background:var(--page);-webkit-font-smoothing:antialiased}
+.gs *{box-sizing:border-box}
+.gs h1,.gs h2,.gs h3{font-family:var(--fd);color:var(--navy);text-transform:uppercase;letter-spacing:.02em;line-height:1.05;margin:0}
+/* buttons */
+.gs .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 24px 10px 20px;border:0;border-radius:0;background:var(--red);color:#fff;
+  font-family:var(--fd);font-size:1.08rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;text-decoration:none;cursor:pointer;line-height:1.1;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%);transition:background-color .12s,color .12s;width:auto}
+.gs .btn:hover{background:var(--navy);color:#fff}
+.gs .btn.secondary{background:var(--tint);color:var(--navy)}.gs .btn.secondary:hover{background:var(--navy);color:#fff}
+.gs .btn.pos{background:var(--ok)}.gs .btn.neg{background:var(--red)}.gs .btn.other{background:var(--navy)}
+.gs .btn.pos:hover,.gs .btn.neg:hover,.gs .btn.other:hover{background:var(--ink)}
+.gs .btn.block{width:100%}.gs .btn:disabled{opacity:.5;cursor:not-allowed}
+.gs .btn-link{background:none;border:0;padding:0;min-height:44px;color:var(--navy-2);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.gs .btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* badges and notices */
+.gs .badge{display:inline-block;font-family:var(--fd);font-size:.85rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:2px;line-height:1.4}
+.gs .badge.ok{background:var(--ok-bg);color:var(--ok)}.gs .badge.warn{background:var(--warn-bg);color:var(--warn)}.gs .badge.bad{background:var(--bad-bg);color:var(--bad)}.gs .badge.muted{background:#e6e9ee;color:var(--muted)}
+.gs .notice{border:1px solid var(--line);border-left:5px solid var(--navy-2);background:#fff;border-radius:2px;padding:10px 14px;margin:0 0 12px}
+.gs .notice.ok{border-left-color:var(--ok);background:var(--ok-bg)}.gs .notice.warn{border-left-color:#d68a00;background:var(--warn-bg)}.gs .notice.bad{border-left-color:var(--red);background:var(--bad-bg)}
+/* page chrome (outside the sheet, never printed) */
+.gs .gs-bar{position:sticky;top:0;z-index:3;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px}
+.gs .gs-bar .t{font-family:var(--fd);font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:1.05rem;display:flex;align-items:center;gap:10px}
+.gs .gs-bar .t::before{content:'';width:14px;height:.7em;background:var(--red);transform:skewX(-22deg)}
+.gs .gs-bar .btn-link{color:#fff}
+.gs .stripe{height:6px;background:linear-gradient(105deg,var(--red) 0 62%,#fff 62% 63.2%,var(--red) 63.2% 66%,#fff 66% 67.2%,var(--navy-2) 67.2%)}
+.gs .wrap{max-width:1000px;margin:0 auto;padding:14px 12px 40px}
+.gs .gsheet{margin-bottom:18px}
+.gs .gs-head{margin:0 0 8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gs .small{font-size:.85rem;color:var(--muted)}
+/* the official template (Match Report tab of the master workbook), drawn at its own size and scaled */
+.gs .gsx-fit{width:100%;overflow:hidden}
+.gs .gsx{position:relative;background:#fff;zoom:var(--gsz,1);color:#000;font-family:Arial,sans-serif;line-height:1.1}
+.gs .gsx .gc{position:absolute;display:flex;flex-direction:column;padding:1px 1px 0;overflow:visible;white-space:pre;line-height:1.15;box-sizing:border-box}
+.gs .gsx .gc.w{white-space:pre-wrap;overflow:hidden}
+.gs .gsx .gc span{display:block;width:100%}
+.gs .gsx .gc.fitx{white-space:pre}
+.gs .gsx .gc.im{padding:1px 4px;overflow:hidden}
+.gs .gsx .gc img.sig{display:block;height:100%;max-width:100%;object-fit:contain;object-position:left center}
+.gs .gsx .ge{position:absolute;display:block;box-sizing:content-box;height:0;width:0}
+.gs .gsx img.logo{position:absolute}
+/* signatures panel under the sheet on the scorer phone */
+.gs .signs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+@media (max-width:720px){.gs .signs{grid-template-columns:1fr 1fr}}
+.gs .slot{border:1px solid var(--line);border-top:3px solid var(--navy);padding:8px;display:flex;flex-direction:column;gap:6px;background:#fff}
+.gs .slot .role{font-family:var(--fd);font-weight:700;text-transform:uppercase;font-size:.85rem;color:var(--navy);letter-spacing:.05em}
+.gs .slot .who{font-weight:600}
+.gs .slot.bad{border-color:var(--red);background:var(--bad-bg)}
+/* signature pad */
+.gs .pad{position:fixed;inset:0;z-index:10;background:rgba(10,29,69,.6);display:flex;align-items:flex-end;justify-content:center}
+.gs .pad .box{background:#fff;width:100%;max-width:640px;border-top:3px solid var(--red);padding:14px 14px calc(16px + env(safe-area-inset-bottom))}
+.gs .pad canvas{width:100%;height:180px;border:1.5px solid #b6bfcc;background:#fff;touch-action:none;display:block;margin:8px 0}
+.gs label{display:block;font-weight:600;font-size:.92rem;margin:8px 0 4px}
+.gs input,.gs textarea{width:100%;font:inherit;padding:10px 12px;border:1.5px solid #b6bfcc;border-radius:2px;background:#fff;color:var(--ink);min-height:46px}
+.gs input:focus,.gs textarea:focus{border-color:var(--navy);box-shadow:0 0 0 3px rgba(22,59,124,.18);outline:none}
+/* print: the template's own setup, Letter portrait at 80 %, margins 0.25 in top and bottom, 0.2 in sides */
+.gs .pb{break-after:page;page-break-after:always}
+@media print{
+  @page{size:letter portrait;margin:.25in .2in}
+  .gs{background:#fff}
+  .gs .noprint,.gs .gs-bar,.gs .stripe,.gs .pad,.gs .notice,.gs .btns{display:none!important}
+  .gs .wrap{padding:0;max-width:none}
+  .gs .gsheet{margin:0}
+  .gs .gsx-fit{overflow:visible}
+  .gs .gsx{zoom:.8}
+  .gs .gsx *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+/* inside the scorer app: neutralize its dark form styles */
+.gs label{text-transform:none;letter-spacing:0;color:var(--ink)}
+.gs h2{font-size:1.3rem;display:block;text-wrap:balance}
+.gs p{font-size:inherit}
+@media print{html,body{background:#fff!important}}

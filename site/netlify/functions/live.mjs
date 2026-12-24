@@ -7,6 +7,17 @@
 //   POST op=setup  Bearer      {no, meta, dev, takeover}  opens a game on this device
 //   POST op=push   Bearer      {no, dev, clientNow, events[]}  appends events (safe to resend)
 //   POST op=reset  Bearer admin {no}    deletes the log of one game
+//   Game sheet (Dec 23, 2026): "sign" and "note" entries carry the signatures and remarks of the game sheet.
+//   Entries other than these are refused for the table crew once 5 minutes have passed since Full time
+//   (returned in "rejected"); organizers can still correct.
+//   GET  op=finals  x-sync-token        games at full time and the scores already written to the workbook
+//   POST op=written x-sync-token {written:{no:{a,b}}}  scores the GitHub Action wrote to Games Schedule
+//
+// Live scores to the site (Dec 23, 2026): when a game reaches Full time, or its score changes after
+// Full time, this function asks GitHub to run the deploy workflow at once (repository_dispatch
+// "game-final"). The workflow reads op=finals, writes the score into Games Schedule, reads back the
+// standings and publishes data.js and the score card. A failed or missing dispatch only delays the
+// update to the next scheduled run, which reads the same finals. Pushes are never blocked by it.
 //
 // One device scores a game at a time. Another device can take over with takeover=true,
 // for example when the phone runs out of battery. Events are never edited: a correction is a
@@ -20,6 +31,9 @@
 //                     One code for every game. Changing it signs every scorer out; their unsent entries
 //                     stay on their phones and go out after they sign in with the new code.
 //   VOTE_ADMIN_TOKEN  also opens the scorer app, with reset rights
+//   VOTE_SYNC_TOKEN   shared with the GitHub Action, protects op=finals and op=written
+//   GITHUB_DISPATCH_TOKEN  fine grained GitHub token, repository calcup-2027 only, Contents read and
+//                     write. Without it nothing is dispatched and the scheduled run picks finals up.
 import { getStore } from "@netlify/blobs";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import core from "../../assets/live-core.js";
@@ -70,7 +84,38 @@ async function update(st, key, fn) {
 
 async function saveSummary(st, no, game) {
   const line = { ...core.summary(game.meta, game.events, Date.now()), teamA: game.meta.teamA, teamB: game.meta.teamB, practice: !!game.meta.practice, at: Date.now() };
-  await update(st, "summary", (cur) => ({ value: { ...(cur || {}), [no]: line } }));
+  let prev = null;
+  await update(st, "summary", (cur) => { prev = (cur && cur[no]) || null; return { value: { ...(cur || {}), [no]: line } }; });
+  return { prev, line };
+}
+
+// Signatures and remarks stay possible after the correction window, and so does removing one of them.
+function closedOk(e, byId) {
+  if (e.type === "sign" || e.type === "note") return true;
+  if (e.type === "void") { const r = byId[e.ref]; return !!r && (r.type === "sign" || r.type === "note"); }
+  return false;
+}
+
+// A game that just reached Full time, or whose score changed after Full time (a goal voided or added).
+export function turnedFinal(prev, line) {
+  if (!line || line.practice || line.phase !== "end") return false;
+  return !prev || prev.phase !== "end" || prev.a !== line.a || prev.b !== line.b;
+}
+
+const REPO = process.env.GITHUB_REPO || "negrelthomas/calcup-2027";
+async function notifyFinal(no, line) {
+  const tok = process.env.GITHUB_DISPATCH_TOKEN;
+  if (!tok) { console.log(`live: game ${no} at full time ${line.a}-${line.b}, no GITHUB_DISPATCH_TOKEN, the scheduled run picks it up`); return false; }
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/dispatches`, {
+      method: "POST", signal: AbortSignal.timeout(4000),
+      headers: { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "calcup-live", "Content-Type": "application/json" },
+      body: JSON.stringify({ event_type: "game-final", client_payload: { no, a: line.a, b: line.b } })
+    });
+    if (!r.ok) { console.warn(`live: dispatch for game ${no} refused ${r.status} ${(await r.text()).slice(0, 200)}`); return false; }
+    console.log(`live: dispatch sent for game ${no} ${line.a}-${line.b}`);
+    return true;
+  } catch (e) { console.warn(`live: dispatch for game ${no} failed: ${e && e.message}`); return false; }
 }
 
 function cleanMeta(m, no) {
@@ -96,7 +141,11 @@ export default async (req) => {
       if (!GAME_RE.test(no)) return err(400, "bad_game");
       const g = await st.get("game/" + no, { type: "json" });
       if (!g) return json({ no, exists: false, serverNow: Date.now() }, 200, 3);
-      return json({ no, exists: true, meta: g.meta, events: g.events, seq: g.seq, serverNow: Date.now(), scorer: g.owner ? g.owner.name : "" }, 200, 3);
+      // Signatures on the game sheet are shown to signed in table crews and organizers only; the public
+      // match center gets the entries without the signature images.
+      const me = req.headers.get("authorization") ? await session(req, st) : null;
+      const events = me ? g.events : g.events.map((e) => (e.type === "sign" ? { ...e, sig: "" } : e));
+      return json({ no, exists: true, meta: g.meta, events, seq: g.seq, serverNow: Date.now(), scorer: g.owner ? g.owner.name : "" }, 200, me ? 0 : 3);
     }
 
     if (op === "all" && req.method === "GET") {
@@ -119,6 +168,29 @@ export default async (req) => {
       const tok = randomBytes(24).toString("hex");
       await st.setJSON("sess/" + sha(tok), { role, name, code: sha(pin), exp: Date.now() + SESSION_TTL });
       return json({ token: tok, role, name });
+    }
+
+    // The GitHub Action that writes app scores into the workbook
+    if (op === "finals" || op === "written") {
+      const k = process.env.VOTE_SYNC_TOKEN;
+      if (!k || !safeEq(req.headers.get("x-sync-token") || "", k)) return err(401, "unauthorized");
+      if (op === "finals" && req.method === "GET") {
+        const s = (await st.get("summary", { type: "json" })) || {};
+        const games = {};
+        for (const [no, x] of Object.entries(s)) if (x && !x.practice && x.phase === "end") games[no] = { a: x.a, b: x.b, phase: x.phase, teamA: x.teamA, teamB: x.teamB, at: x.at };
+        const written = (await st.get("written", { type: "json" })) || {};
+        return json({ games, written, serverNow: Date.now() });
+      }
+      if (op === "written" && req.method === "POST") {
+        const add = {};
+        for (const [no, v] of Object.entries((body && body.written) || {})) {
+          if (!/^[0-9]{1,3}$/.test(no) || !v || !Number.isInteger(v.a) || !Number.isInteger(v.b)) continue;
+          add[no] = { a: v.a, b: v.b, at: Date.now() };
+        }
+        await update(st, "written", (cur) => ({ value: { ...(cur || {}), ...add } }));
+        return json({ ok: true, written: Object.keys(add) });
+      }
+      return err(405, "method");
     }
 
     // everything below needs a scorer session
@@ -151,20 +223,29 @@ export default async (req) => {
         if (!g) return { error: [404, "no_game", "Open the game first."] };
         if (g.owner && g.owner.dev !== dev) return { error: [409, "taken", `${g.owner.name} took over this game on another device.`] };
         const seen = new Set(g.events.map((e) => e.id));
-        const events = g.events.slice(); let seq = g.seq || 0; const accepted = [];
+        const events = g.events.slice(); let seq = g.seq || 0; const accepted = [], rejected = [];
+        const byId = {}; g.events.forEach((e) => { byId[e.id] = e; });
         for (const raw of incoming) {
           const e = core.clean(raw);
           if (!e) continue;
           if (seen.has(e.id)) { accepted.push(e.id); continue; }
           if (events.length >= MAX_EVENTS) break;
-          e.w = (e.w || Date.now() - offset) + offset; e.seq = ++seq; e.by = me.name;
-          events.push(e); seen.add(e.id); accepted.push(e.id);
+          e.w = (e.w || Date.now() - offset) + offset;
+          // Corrections close 5 minutes after Full time for the table crew (organizers can still correct).
+          // Judged on when the entry was made, so entries queued offline during the game still go in.
+          if (me.role !== "admin" && !closedOk(e, byId)) {
+            const end = core.endEvent(events);
+            if (end && e.w > end.w + core.CORRECTION_MS + 30000) { rejected.push(e.id); continue; }
+          }
+          e.seq = ++seq; e.by = me.name;
+          events.push(e); seen.add(e.id); accepted.push(e.id); byId[e.id] = e;
         }
-        return { value: { ...g, events, seq, owner: { dev, name: me.name, at: Date.now() }, updated: Date.now() }, accepted };
+        return { value: { ...g, events, seq, owner: { dev, name: me.name, at: Date.now() }, updated: Date.now() }, accepted, rejected };
       });
       if (res.error) return err(...res.error);
-      await saveSummary(st, no, res.value);
-      return json({ ok: true, accepted: res.accepted, seq: res.value.seq, serverNow: Date.now() });
+      const sm = await saveSummary(st, no, res.value);
+      if (turnedFinal(sm.prev, sm.line)) await notifyFinal(no, sm.line);
+      return json({ ok: true, accepted: res.accepted, rejected: res.rejected, seq: res.value.seq, serverNow: Date.now() });
     }
 
     if (op === "reset" && req.method === "POST") {
