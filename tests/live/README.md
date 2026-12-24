@@ -21,7 +21,7 @@ From this folder:
 Also covers the one game test switch, scores taken out after Clear a game, and the leaderboards (goals per
 player, save % per goalkeeper, Full time only).
 
-Expected last line: `106 passed, 0 failed`.
+Expected last line: `111 passed, 0 failed`.
 
 End to end on a copy of the master file, from automation/ (the workbook is only read, scores are
 applied in memory):

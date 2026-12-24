@@ -172,9 +172,17 @@ export function mapGames(sheets){
       // always [timekeeper, scorekeeper], "" when a seat is open, so the game sheet fills the right line
       table: ((t)=>t.some(Boolean)?t:[])([val(row,idx,"Time Keeper"), val(row,idx,"Score Keeper")].map(x=>String(x==null?"":x).trim())),
       jA: String(val(row,idx,"Jersey Color Team A")||"").trim(),
-      jB: String(val(row,idx,"Jersey Color Team B")||"").trim()
+      jB: String(val(row,idx,"Jersey Color Team B")||"").trim(),
+      codeA:String(val(row,idx,"Code Team A")||"").trim(), codeB:String(val(row,idx,"Code Team B")||"").trim()
     });
   }
+  // The workbook names the teams of the ranking games (codes A1, B2, W3) from the very first result on.
+  // The site shows them only once every game of that group has its score. A ranking game that already
+  // has a score keeps its teams.
+  const open={}; out.forEach(g=>{ if(g.group!=="P"&&g.status!=="final") open[g.group]=1; });
+  out.forEach(g=>{ if(g.group==="P"&&g.status!=="final") [["teamA","codeA"],["teamB","codeB"]].forEach(([t,c])=>{
+      const m=/^([A-Z])[0-9]+$/.exec(g[c]); if(m&&open[m[1]]) g[t]="tbd-"+g[c].toLowerCase(); });
+    delete g.codeA; delete g.codeB; });
   return out;
 }
 

@@ -290,5 +290,20 @@ t("no Full time, no signing status", L.sheet({ halfLen: 25 }, [], null, Date.now
   p = M.planTableDuty(b2, { 5: { tk: "", sk: "" } }, { "5-sk": "Wei Wang" });
   t("then follows a change on the site", p.writes.length === 1 && p.writes[0].values[0][0] === "", p.writes);
 }
+// ---------- ranking games: teams shown once the group is complete (Dec 24) ----------
+{
+  const H2 = ["Game #", "Div.", "Gr.", "Date", "Game time", "Code Team A", "Code Team B", "NameTeam A", "NameTeam B", "Score Team A", "Score Team B"];
+  const row = (no, d, gr, ca, cb, a, b, x, y) => [no, d, gr, 46416, 0.5, ca, cb, a, b, x, y];
+  const games = (w2, m1, p) => M.mapGames({ "Games Schedule": [H2, row(1, "W", "W", "W1", "W2", "Calheat W", "San Diego W", 4, 3), row(2, "W", "W", "W3", "W4", "SoCal W", "West Point - Army W", ...w2),
+    row(3, "M", "A", "A1", "A2", "Calheat", "LATHC", ...m1), row(4, "W", "P", "W1", "W2", "Calheat W", "SoCal W", ...p), row(5, "M", "P", "A1", "B1", "Calheat", "San Diego M", "", "")] });
+  let g = games(["", ""], ["", ""], ["", ""]);
+  t("ranking games stay open after the first result", g[3].teamA === "tbd-w1" && g[3].teamB === "tbd-w2" && g[4].teamA === "tbd-a1", g);
+  t("group games keep their teams", g[0].teamA === "ch-w" && g[2].teamB === "lathc", g);
+  g = games([9, 8], ["", ""], ["", ""]);
+  t("a complete group names its ranking game, the other group waits", g[3].teamA === "ch-w" && g[3].teamB === "socal-w" && g[4].teamA === "tbd-a1", g);
+  g = games(["", ""], ["", ""], [10, 9]);
+  t("a ranking game with a score keeps its teams", g[3].teamA === "ch-w" && g[3].status === "final", g);
+  t("no code in the published game", !("codeA" in g[3]) && !("codeB" in g[0]), Object.keys(g[0]));
+}
 console.log(pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);
