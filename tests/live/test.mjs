@@ -225,6 +225,8 @@ t("no Full time, no signing status", L.sheet({ halfLen: 25 }, [], null, Date.now
   x = await fin(); t("cleared game listed for the workflow, no longer final", !x.j.games["22"] && x.j.cleared["22"] && x.j.cleared["22"].a === 1, x.j);
   await wr({ written: {}, cleared: { 22: 1 } }); x = await fin(); t("ledger and list emptied after the workflow", !x.j.cleared["22"] && !x.j.written["22"], x.j);
   sent.length = 0; x = await go("reset", k2, "21"); t("clear a game never written: no workflow run", x.j.workbook === false && sent.length === 0, x);
+  await go("setup", k2, "22", { meta: { teamA: "ch-w", teamB: "sd-w", halfLen: 25 } }); await go("push", k2, "22", { events: [ev({ type: "phase", p: "h1", t: 0 }), goal("A", 7, 10), ev({ type: "phase", p: "end", t: 20 })] });
+  sent.length = 0; x = await go("reset", k2, "22"); t("clear a finished game whose score never reached the master file: workflow runs to clean the site", x.j.workbook === false && sent.length === 1, { x, sent });
   delete process.env.LIVE_TEST_GAME; Date.now = real; process.env.LIVE_OPEN = L2;
 
   const H = ["Game #", "NameTeam A", "NameTeam B", "Score Team A", "Score Team B"];

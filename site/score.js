@@ -280,7 +280,7 @@
       function b(cls, a, label, sub, d) { return '<button class="act ' + cls + '" data-a="' + a + '" data-s="' + side + '"' + d + '><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>'; }
       var kl = keeperLabel(side), kset = kl !== "not set";
       return '<div class="col"><div class="colhead" style="border-color:' + colorOf(side) + '"><span class="nm">' + esc(sideName(side)) + '</span><span class="to">TO ' + countTO(side) + '/3</span></div>' +
-        '<div class="g3">' + b("p goal", "goal", "Goal", "", dis) + b("p save", "saved", "Saved", "by keeper", dis) + b("p miss", "missed", "Missed", "or blocked", dis) + '</div>' +
+        '<div class="g3">' + b("p goal", "goal", "Goal", "", dis) + b("p save", "saved", "Saved", "by opp. GK", dis) + b("p miss", "missed", "Missed", "or blocked", dis) + '</div>' +
         '<div class="g3">' + b("s", "turnover", "Turnover", "", dis) + b("s", "2min", "2 min", "", tk) + b(countTO(side) < 3 ? "s to" : "s", "timeout", "Timeout", "", dis) + '</div>' +
         '<div class="g3">' + b("c y", "yellow", "Yellow", "", tk) + b("c r", "red", "Red", "", tk) + b("c b", "blue", "Blue", "", tk) + '</div>' +
         '<button class="act k' + (kset ? '' : ' unset') + '" data-a="gk" data-s="' + side + '"' + tk + '><span class="kl">GK</span><span class="kn">' + (kset ? esc(kl) : 'Not set') + '</span><span class="kc">' + (kset ? 'Change' : 'Set') + '</span><span class="kch">&rsaquo;</span></button></div>';

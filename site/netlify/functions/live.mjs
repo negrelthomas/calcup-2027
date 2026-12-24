@@ -281,11 +281,14 @@ export default async (req) => {
 
     if (op === "reset" && req.method === "POST") {
       if (me.role !== "admin") return err(403, "admin_only", "Only an organizer can reset a game.");
+      const line = ((await st.get("summary", { type: "json" })) || {})[no];
       await st.delete(key);
       await update(st, "summary", (cur) => { const v = { ...(cur || {}) }; delete v[no]; return { value: v }; });
       // A score this app already wrote to the master file is taken out by the workflow, which runs at once.
       const wrote = ((await st.get("written", { type: "json" })) || {})[no];
       if (wrote) { await update(st, "cleared", (cur) => ({ value: { ...(cur || {}), [no]: { a: wrote.a, b: wrote.b } } })); await notifyFinal(no, wrote); }
+      // Not in the master file (its write was refused or has not run yet): the site can still show the score, so run the workflow too.
+      else if (line && line.phase === "end" && !/^P/.test(no)) await notifyFinal(no, line);
       return json({ ok: true, workbook: !!wrote });
     }
 
