@@ -6,6 +6,8 @@ on:
   schedule:
     - cron: "0 14 * * *"  # 6:00 AM Pacific (winter)
   workflow_dispatch: {}
+  repository_dispatch:
+    types: [game-final]
 concurrency:
   group: calcup-deploy
   cancel-in-progress: false
