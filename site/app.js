@@ -192,6 +192,16 @@
     }).join("") + "</div>";
   }
 
+  // top goalkeepers: ranked on save percentage by the generator, only games at full time
+  function keeperHTML(division, limit) {
+    var list = ((D.keepers || {})[division] || []).slice(0, limit || 999);
+    if (!list.length) return '<div style="color:var(--muted);font-size:14px">No saves recorded yet.</div>';
+    return '<div class="lead keep"><div class="lrow lhead"><span>Goalkeeper</span><span class="kv">Save %</span><span class="kv">Saves</span></div>' + list.map(function (s, i) {
+      return '<div class="lrow"><span><span class="rk ' + (i === 0 ? "top" : "") + '">' + (i + 1) + "</span> " + s.player + ' · <span class="gt">' + teamLogo(s.team) + teamName(s.team) +
+        '</span></span><span class="kv"><b>' + Number(s.pct).toFixed(1) + '%</b></span><span class="kv">' + s.saves + "</span></div>";
+    }).join("") + "</div>";
+  }
+
   /* ---------- standings (with head-to-head tiebreak) ---------- */
   function finalsFor(div, grp) {
     return games.filter(function (g) {
@@ -1091,6 +1101,8 @@
     var f = featured(); if (document.getElementById("featured") && f) set("featured", gameCardHTML(f));
     if (document.getElementById("top-m")) set("top-m", leaderHTML(topScorers("M", 5)));
     if (document.getElementById("top-w")) set("top-w", leaderHTML(topScorers("W", 5)));
+    if (document.getElementById("topgk-m")) set("topgk-m", keeperHTML("M", 5));
+    if (document.getElementById("topgk-w")) set("topgk-w", keeperHTML("W", 5));
     if (document.getElementById("sched-preview")) {
       var now = new Date();
       // Next two games that haven't started yet by the actual date & time — excludes any game currently live.
@@ -1110,6 +1122,8 @@
     // scorers (full)
     if (document.getElementById("scorers-m")) set("scorers-m", leaderHTML(topScorers("M")));
     if (document.getElementById("scorers-w")) set("scorers-w", leaderHTML(topScorers("W")));
+    if (document.getElementById("keepers-m")) set("keepers-m", keeperHTML("M"));
+    if (document.getElementById("keepers-w")) set("keepers-w", keeperHTML("W"));
 
     // schedule
     var sc = document.getElementById("schedule"); if (sc) { renderSchedule(sc); var _hs = PREVIEW_MODE && document.querySelector(".hero .sub"); if (_hs) _hs.textContent = "Tentative schedule: throw-off times, one court. Results update after every game."; }

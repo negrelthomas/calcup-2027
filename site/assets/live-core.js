@@ -9,7 +9,7 @@
      t     game time in seconds when the event happened (0 to 2 x half length)
      w     wall time in ms, corrected to server time
      team  "A" or "B" (A = first team of the game in the schedule)
-     n     shirt number, or null when unknown; for officials "A" to "D"
+     n     jersey number, or null when unknown; for officials "A" to "D"
      r     shot result: goal | saved | missed | blocked
      z     shot zone (see ZONES)
      k     punishment: yellow | 2min | red | blue
@@ -295,6 +295,18 @@
     return out;
   }
 
+  /* Goals per shooter and saves per goalkeeper of one game, by jersey number, for the leaderboards. Goals into
+     an empty net never count against a goalkeeper, nor do shots off target or blocked. noShooter and noKeeper
+     are what the table could not attribute. */
+  function leaders(meta, events) {
+    var s = stats(meta, events, null), out = { A: { g: {}, k: {} }, B: { g: {}, k: {} }, noShooter: { A: 0, B: 0 }, noKeeper: { A: 0, B: 0 } };
+    ["A", "B"].forEach(function (t) {
+      Object.keys(s.players[t]).forEach(function (n) { var p = s.players[t][n]; if (!p.g) return; if (n === "?") out.noShooter[t] = p.g; else out[t].g[n] = p.g; });
+      Object.keys(s.keepers[t]).forEach(function (n) { var k = s.keepers[t][n]; if (n === "?") out.noKeeper[t] = k.faced; else out[t].k[n] = [k.saves, k.faced]; });
+    });
+    return out;
+  }
+
   /* One line per game for the schedule and the live strip. */
   function summary(meta, events, now) {
     var c = clock(meta, events, now), sc = score(events);
@@ -302,7 +314,7 @@
   }
 
   var api = { ZONES: ZONES, ZONE_LABEL: ZONE_LABEL, PUNS: PUNS, active: active, clock: clock, fmt: fmt, minuteLabel: minuteLabel,
-    score: score, stats: stats, suspensions: suspensions, uid: uid, clean: clean, summary: summary, other: other,
+    score: score, stats: stats, suspensions: suspensions, leaders: leaders, uid: uid, clean: clean, summary: summary, other: other,
     sheet: sheet, endEvent: endEvent, SIGN_ROLES: SIGN_ROLES, SIGN_REQUIRED: SIGN_REQUIRED, CORRECTION_MS: CORRECTION_MS, REAL_OPEN: REAL_OPEN };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.LiveCore = api;

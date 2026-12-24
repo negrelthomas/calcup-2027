@@ -73,14 +73,18 @@ export function mapTeamStyles(sheets){
 // take a later app correction. Anything else was typed by hand and wins: the app score is reported,
 // never written. Teams must match the workbook row (sides swapped are turned around), so a score is
 // never written to the wrong game. Returns { writes, apply(), record, notes, warnings }.
-export function planAppScores(sheets, games, written){
+// Numbers also stand in the Game # column of the tables under the schedule (game parameters, total games).
+// Only a row with a division is a game.
+const isGameRow=(row,idx)=>{ const no=(row||[])[idx["Game #"]]; if(no==null||String(no).trim()===""||isNaN(Number(no))) return false;
+  return idx["Div."]==null||String((row||[])[idx["Div."]]||"").trim()!==""; };
+export function planAppScores(sheets, games, written, cleared){
   const rows=sheets["Games Schedule"]; const {r,idx}=findHeader(rows,["Game #","NameTeam A","NameTeam B","Score Team A","Score Team B"]);
   const cA=idx["Score Team A"], cB=idx["Score Team B"];
-  const out={ writes:[], record:{}, notes:[], warnings:[], cells:[] };
+  const out={ writes:[], record:{}, gone:{}, notes:[], warnings:[], cells:[] };
   const empty=(v)=>v==null||String(v).trim()==="";
   const known=(x)=>!!x&&!/^tbd-/.test(x);
   const byNo={};
-  for(let i=r+1;i<rows.length;i++){ const no=(rows[i]||[])[idx["Game #"]]; if(!empty(no)&&!isNaN(Number(no))) byNo[String(Number(no))]=i; }
+  for(let i=r+1;i<rows.length;i++){ if(isGameRow(rows[i],idx)) byNo[String(Number(rows[i][idx["Game #"]]))]=i; }
   for(const no of Object.keys(games||{}).sort((x,y)=>Number(x)-Number(y))){
     const g=games[no];
     if(!g||g.practice||g.phase!=="end"||!/^[0-9]{1,3}$/.test(no)) continue;
@@ -107,6 +111,19 @@ export function planAppScores(sheets, games, written){
     else out.writes.push({ sheet:"Games Schedule", r0:i, r1:i, c0:cA, c1:cA, values:[[a]] },{ sheet:"Games Schedule", r0:i, r1:i, c0:cB, c1:cB, values:[[b]] });
     out.cells.push({i,a,b}); out.record[no]={a,b};
   }
+  // Games an organizer cleared in the app: the score the app wrote is taken out, a score typed by hand stays.
+  for(const no of Object.keys(cleared||{})){
+    if(out.record[no]||((games||{})[no]||{}).phase==="end") continue;
+    out.gone[no]=1;
+    const i=byNo[String(Number(no))], mine=cleared[no]; if(i==null) continue;
+    const curA=rows[i][cA], curB=rows[i][cB];
+    if(empty(curA)&&empty(curB)) continue;
+    if(empty(curA)||empty(curB)||Number(curA)!==mine.a||Number(curB)!==mine.b){ out.warnings.push("Game "+no+": cleared in the app, workbook has "+(empty(curA)?"_":curA)+"-"+(empty(curB)?"_":curB)+" typed by hand. Workbook kept."); continue; }
+    out.notes.push("Game "+no+": cleared in the app, "+mine.a+"-"+mine.b+" taken out.");
+    if(cB===cA+1) out.writes.push({ sheet:"Games Schedule", r0:i, r1:i, c0:cA, c1:cB, values:[["",""]] });
+    else out.writes.push({ sheet:"Games Schedule", r0:i, r1:i, c0:cA, c1:cA, values:[[""]] },{ sheet:"Games Schedule", r0:i, r1:i, c0:cB, c1:cB, values:[[""]] });
+    out.cells.push({i,a:"",b:""});
+  }
   out.apply=()=>{ out.cells.forEach(c=>{ rows[c.i][cA]=c.a; rows[c.i][cB]=c.b; }); };
   return out;
 }
@@ -121,7 +138,7 @@ export function planTableDuty(sheets, table, written){
   const rows=sheets["Games Schedule"]; const {r,idx}=findHeader(rows,["Game #","NameTeam A","NameTeam B","Time Keeper","Score Keeper"]);
   const out={ writes:[], cells:[], record:{}, notes:[] };
   for(let i=r+1;i<rows.length;i++){ const row=rows[i]||[]; const no=row[idx["Game #"]];
-    if(no==null||String(no).trim()===""||isNaN(Number(no))) continue;
+    if(!isGameRow(row,idx)) continue;
     const t=(table||{})[String(Number(no))]; if(!t) continue;
     [["Time Keeper","tk"],["Score Keeper","sk"]].forEach(([h,s])=>{
       const c=idx[h], k=Number(no)+"-"+s, name=String(t[s]||"").trim(), cur=String(row[c]==null?"":row[c]).trim(), mine=(written||{})[k]||"";
@@ -187,6 +204,60 @@ function mapScorerSheet(rows){
   return out.sort((a,b)=>b.goals-a.goals);
 }
 export function mapScorers(sheets){ return { M: mapScorerSheet(sheets["Individuals Stats Men"]), W: mapScorerSheet(sheets["Individuals Stats Women"]) }; }
+
+// Leaderboards. For each game at Full time in the scoring app: goals by jersey number, and saves and shots on
+// target faced by the goalkeeper in goal (empty net goals left out). Names come from the rosters. A team's game
+// that is not in the app (kept on paper) counts from its Game N column of Individuals Stats, typed by hand.
+// Goalkeepers rank on save percentage, then on saves. To be ranked, a goalkeeper must have faced at least
+// KEEPER_MIN_SHARE of the shots on target against the team, so one save on one shot does not lead the list.
+export const KEEPER_MIN_SHARE=0.25;
+export function planLeaders(sheets, games, teams, rosters, appGames){
+  const div={}; (teams||[]).forEach(t=>{ div[t.id]=t.division; });
+  const goals={}, keep={}, faced={}, warnings=[], inApp={}; // inApp[team]={game no}
+  const known=(x)=>!!x&&!/^tbd-/.test(x);
+  const nameOf=(team,n)=>{ const p=((rosters||{})[team]||[]).find(x=>!x.official&&x.n!=null&&String(x.n)===String(n)); return p?p.name:null; };
+  const list=(games||[]).slice().sort((a,b)=>a.no-b.no);
+  for(const g of list){
+    const f=(appGames||{})[String(g.no)]; if(!f||f.phase!=="end"||f.practice||!f.stats) continue;
+    if(!known(g.teamA)||!known(g.teamB)){ warnings.push("Game "+g.no+": teams not set in Games Schedule yet, players wait for the next run."); continue; }
+    let side={A:g.teamA,B:g.teamB};
+    if(known(f.teamA)&&known(f.teamB)&&!(f.teamA===g.teamA&&f.teamB===g.teamB)){
+      if(f.teamA===g.teamB&&f.teamB===g.teamA) side={A:g.teamB,B:g.teamA};
+      else { warnings.push("Game "+g.no+": app and schedule have different teams, players not counted."); continue; }
+    }
+    for(const s of ["A","B"]){
+      const team=side[s], st=f.stats[s]||{g:{},k:{}};
+      (inApp[team]=inApp[team]||{})[g.no]=1;
+      Object.keys(st.g).forEach(n=>{ const k=team+"|"+n; goals[k]=(goals[k]||0)+st.g[n]; if(!nameOf(team,n)) warnings.push("Game "+g.no+": "+team+" number "+n+" scored but is not on the roster."); });
+      Object.keys(st.k).forEach(n=>{ const k=team+"|"+n, x=keep[k]=keep[k]||{s:0,f:0}; x.s+=st.k[n][0]; x.f+=st.k[n][1]; faced[team]=(faced[team]||0)+st.k[n][1]; });
+      const ns=(f.stats.noShooter||{})[s], nk=(f.stats.noKeeper||{})[s];
+      if(ns) warnings.push("Game "+g.no+": "+ns+" goal(s) of "+team+" without a shooter, not in the top scorers.");
+      if(nk) warnings.push("Game "+g.no+": "+nk+" shot(s) on target against "+team+" with no goalkeeper set.");
+    }
+  }
+  const paperName={};
+  for(const tab of ["Individuals Stats Men","Individuals Stats Women"]){
+    const rows=sheets[tab]; if(!rows) continue; const {r,idx}=findHeader(rows,["Team","First Name","Last Name"]);
+    const jc=idx["Jersey #"]!=null?idx["Jersey #"]:idx["Jersey"], cols=[1,2,3,4,5].filter(i=>idx["Game "+i]!=null);
+    for(let i=r+1;i<rows.length;i++){ const row=rows[i]||[]; const team=idOf(val(row,idx,"Team")); if(!team) continue;
+      const nm=(String(val(row,idx,"First Name")||"").trim()+" "+String(val(row,idx,"Last Name")||"").trim()).trim(); if(!nm) continue;
+      const mine=list.filter(g=>g.teamA===team||g.teamB===team);
+      let sum=0;
+      if(!cols.length) sum=Object.keys(inApp[team]||{}).length?0:Number(val(row,idx,idx["Total Goals"]!=null?"Total Goals":"Total"))||0;
+      cols.forEach(c=>{ const g=mine[c-1]; if(g&&(inApp[team]||{})[g.no]) return; sum+=Number(row[idx["Game "+c]])||0; });
+      if(sum<=0) continue;
+      const n=jc!=null&&row[jc]!=null&&String(row[jc]).trim()!==""?String(row[jc]).trim():nm, k=team+"|"+n;
+      goals[k]=(goals[k]||0)+sum; paperName[k]=nm; }
+  }
+  const who=(k)=>{ const p=k.indexOf("|"), team=k.slice(0,p), n=k.slice(p+1); return { team, player:nameOf(team,n)||paperName[k]||("No. "+n) }; };
+  const scorers={M:[],W:[]}, keepers={M:[],W:[]};
+  Object.keys(goals).forEach(k=>{ const w=who(k), d=div[w.team]; if(d) scorers[d].push({ player:w.player, team:w.team, goals:goals[k] }); });
+  Object.keys(keep).forEach(k=>{ const w=who(k), d=div[w.team], x=keep[k]; if(!d||!x.f||x.f<KEEPER_MIN_SHARE*faced[w.team]) return;
+    keepers[d].push({ player:w.player, team:w.team, saves:x.s, faced:x.f, pct:Math.round(1000*x.s/x.f)/10 }); });
+  const az=(a,b)=>a.player.localeCompare(b.player);
+  for(const d of ["M","W"]){ scorers[d].sort((a,b)=>b.goals-a.goals||az(a,b)); keepers[d].sort((a,b)=>b.saves/b.faced-a.saves/a.faced||b.saves-a.saves||az(a,b)); }
+  return { scorers, keepers, warnings:[...new Set(warnings)] };
+}
 
 export function mapReferees(sheets){
   const rows=sheets["Referees Master"]; const {r,idx}=findHeader(rows,["Pair #","Referee 1","Referee 2"]);

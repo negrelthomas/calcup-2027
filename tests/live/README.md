@@ -18,7 +18,10 @@ From this folder:
     npx esbuild entry.mjs --bundle --format=esm --platform=node --alias:@netlify/blobs=./blobs-mock.mjs --outfile=bundle.mjs
     node test.mjs ./bundle.mjs
 
-Expected last line: `75 passed, 0 failed`.
+Also covers the one game test switch, scores taken out after Clear a game, and the leaderboards (goals per
+player, save % per goalkeeper, Full time only).
+
+Expected last line: `105 passed, 0 failed`.
 
 End to end on a copy of the master file, from automation/ (the workbook is only read, scores are
 applied in memory):

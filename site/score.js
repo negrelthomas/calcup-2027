@@ -21,8 +21,11 @@
 
   function toast(msg) { var t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = "none"; }, 2200); }
   function api(op, body) {
-    return fetch(API + "?op=" + op, { method: "POST", headers: { "Content-Type": "application/json", Authorization: S ? "Bearer " + S.token : "" }, body: JSON.stringify(body || {}) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; }); });
+    // a stalled gym connection must not block the queue: give up after 10 seconds, the entries are resent
+    var ac = window.AbortController ? new AbortController() : null, to = ac && setTimeout(function () { ac.abort(); }, 10000);
+    var done = function (x) { clearTimeout(to); return x; };
+    return fetch(API + "?op=" + op, { signal: ac ? ac.signal : undefined, method: "POST", headers: { "Content-Type": "application/json", Authorization: S ? "Bearer " + S.token : "" }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; }); }).then(done, function (e) { done(); throw e; });
   }
 
   /* ---------- teams and rosters ---------- */
@@ -94,8 +97,9 @@
       '<div style="margin-top:12px"><button class="btn full' + (lock ? ' pri' : '') + '" id="pgo">Open practice game</button></div></div>';
     $app.innerHTML = topbar() + '<div class="wrap">' + (lock ? prac + real : real + prac) +
       (S.role === "admin" ? '<div class="card" id="reset-card"><h2>Clear a game</h2><p class="muted">Organizers only. Deletes every entry of one game, for example practice games or tests before the tournament. The match center goes back to not started. This cannot be undone.</p><div id="reset-list"><p class="muted">Loading games with entries...</p></div></div>' : '') +
-      '<p class="muted">Signed in as ' + esc(S.name) + (S.role === "admin" ? " (organizer)" : "") + ' · <a href="#" id="out">Sign out</a></p></div>';
+      '<p class="muted">Signed in as ' + esc(S.name) + (S.role === "admin" ? " (organizer)" : "") + ' · <a href="#" id="out">Sign out</a></p><p class="muted" id="offrdy">Preparing this device to work without internet...</p></div>';
     if (!again) askOpen();
+    offlineReady();
     var pb = document.getElementById("pb"); if (pb.options.length > 1) pb.selectedIndex = 1;
     Array.prototype.forEach.call(document.querySelectorAll("#gl button"), function (b) {
       b.onclick = function () {
@@ -125,7 +129,7 @@
       Array.prototype.forEach.call(el.querySelectorAll("[data-reset]"), function (b) {
         b.onclick = function () {
           var k = b.getAttribute("data-reset"), x = s[k];
-          openSheet('<h2>Clear game ' + esc(k) + '?<button data-close>&times;</button></h2><p>' + esc(tname(x.teamA)) + ' v ' + esc(tname(x.teamB)) + ', ' + x.a + '-' + x.b + '.</p><p class="muted">Every entry of this game is deleted and the match center shows it as not started. A phone still scoring it stops sending.</p><button class="btn red full" id="ok">Clear game ' + esc(k) + '</button><div class="err" id="er3"></div>');
+          openSheet('<h2>Clear game ' + esc(k) + '?<button data-close>&times;</button></h2><p>' + esc(tname(x.teamA)) + ' v ' + esc(tname(x.teamB)) + ', ' + x.a + '-' + x.b + '.</p><p class="muted">Every entry of this game is deleted, a score already sent to the standings is taken out, and the match center shows it as not started. A phone still scoring it stops sending.</p><button class="btn red full" id="ok">Clear game ' + esc(k) + '</button><div class="err" id="er3"></div>');
           document.getElementById("ok").onclick = function () {
             api("reset", { no: k }).then(function (r) {
               if (!r.ok) { document.getElementById("er3").textContent = r.message || "Could not clear the game."; return; }
@@ -166,17 +170,37 @@
       var pending = (saved && saved.pending) || [];
       var serverIds = {}; j.events.forEach(function (e) { serverIds[e.id] = 1; });
       pending = pending.filter(function (e) { return !serverIds[e.id]; });
-      var evs = j.events.map(function (e) { var c = Object.assign({}, e); c.w = e.w - off; return c; }).concat(pending);
+      var evs = fromServer(j.events, off).concat(pending);
       G = { no: meta.no, meta: j.meta, game: game, events: evs, pending: pending, taken: false };
       save(); renderGame(); keepAwake();
     }).catch(function () {
       // offline: reopen from this device's copy if there is one
       var saved = ls("live-game-" + meta.no);
-      if (saved && saved.meta) { closeSheet(); G = { no: meta.no, meta: saved.meta, game: game, events: saved.events || [], pending: saved.pending || [] }; renderGame(); toast("Offline: working from this device. Events are sent when the connection returns."); }
-      else toast("No connection. The game must be opened online once.");
+      // or start it here: it is opened on the server as soon as the connection returns (sync)
+      closeSheet(); saved = saved && saved.meta ? saved : { meta: meta, fresh: true };
+      G = { no: meta.no, meta: saved.meta, game: game, events: saved.events || [], pending: saved.pending || [], fresh: !!saved.fresh };
+      online = false; save(); renderGame(); keepAwake(); paintSync();
+      toast("Offline: working from this device. Entries are sent when the connection returns.");
     });
   }
-  function save() { if (G) ls("live-game-" + G.no, { meta: G.meta, events: G.events, pending: G.pending }); }
+  function save() { if (G) ls("live-game-" + G.no, { meta: G.meta, events: G.events, pending: G.pending, fresh: G.fresh || undefined }); }
+  function fromServer(events, off) { return events.map(function (e) { var c = Object.assign({}, e); c.w = e.w - off; return c; }); }
+  // a game started without a connection is opened on the server first, then its entries go out
+  function openFresh() {
+    var g = G; syncing = true;
+    api("setup", { no: g.no, dev: dev, meta: g.meta, takeover: false }).then(function (j) {
+      syncing = false; online = true; if (G !== g) return;
+      if (j._status === 401) { signedOut(); return; }
+      if (j._status === 403 && j.error === "not_open") { G.taken = true; G.closed = true; renderGame(); return; }
+      if (j._status === 409) { G.taken = true; G.held = true; save(); renderGame(); return; }
+      if (!j.ok) { paintSync(); return; }
+      var ids = {}; j.events.forEach(function (e) { ids[e.id] = 1; });
+      G.events = fromServer(j.events, j.serverNow - Date.now()).concat(G.events.filter(function (e) { return !ids[e.id]; }));
+      G.pending = G.pending.filter(function (e) { return !ids[e.id]; });
+      G.meta = j.meta; G.fresh = false; save(); renderGame(); sync();
+    }).catch(function () { syncing = false; online = false; paintSync(); });
+  }
+  function signedOut() { toast("Sign in again to keep sending."); ls("live-sess", null); S = null; renderLogin("Your session ended. Your events are kept on this device and sent after you sign in."); }
 
   /* ---------- events ---------- */
   function clk() { return L.clock(G.meta, G.events, Date.now()); }
@@ -193,12 +217,13 @@
 
   var syncing = false, lastOk = Date.now(), online = true;
   function sync() {
-    if (!G || syncing || G.taken || !G.pending.length) { paintSync(); return; }
+    if (!G || syncing || G.taken || (!G.fresh && !G.pending.length)) { paintSync(); return; }
+    if (G.fresh) { openFresh(); return; }
     syncing = true;
     var batch = G.pending.slice(0, 100);
     api("push", { no: G.no, dev: dev, clientNow: Date.now(), events: batch }).then(function (j) {
       syncing = false; online = true;
-      if (j._status === 401) { toast("Sign in again to keep sending."); ls("live-sess", null); S = null; renderLogin("Your session ended. Your events are kept on this device and sent after you sign in."); return; }
+      if (j._status === 401) { signedOut(); return; }
       if (j._status === 403 && j.error === "not_open") { G.taken = true; G.closed = true; renderGame(); return; }
       if (j._status === 409) { G.taken = true; renderGame(); return; }
       if (j._status === 404) { G.taken = true; G.cleared = true; ls("live-game-" + G.no, null); renderGame(); return; }
@@ -216,6 +241,15 @@
       }
       paintSync(); paintLog();
     }).catch(function () { syncing = false; online = false; paintSync(); });
+  }
+  // the app itself opens without internet once it has been opened online on this device (score-sw.js)
+  function offlineReady() {
+    var el = document.getElementById("offrdy"); if (!el || !window.caches) return;
+    caches.match("score.html", { ignoreSearch: true }).then(function (hit) { if (hit && document.getElementById("offrdy")) document.getElementById("offrdy").textContent = "This device can open the app without internet."; }).catch(function () {});
+  }
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("score-sw.js", { scope: "/score" }).then(function () { return navigator.serviceWorker.getRegistration("/score"); })
+      .then(function () { [1500, 5000, 12000].forEach(function (t) { setTimeout(offlineReady, t); }); }).catch(function () {});
   }
   setInterval(sync, 2000);
   window.addEventListener("online", sync);
@@ -239,7 +273,7 @@
       '</div>' +
       '<div class="phase">Game ' + esc(G.no) + ' · ' + PHASE_TXT[ph] + ' · ' + G.meta.halfLen + ' min halves</div><div class="susp" id="susp"></div>';
     var phaseBtn = { pre: ["Start 1st half", "h1", "pri"], h1: ["Half time", "ht", ""], ht: ["Start 2nd half", "h2", "pri"], h2: ["Full time", "end", ""] }[ph];
-    var taken = G.taken ? '<div class="card" style="margin:10px;border-color:#9C3B35"><b>' + (G.closed ? 'Tournament games are closed until ' + esc(openDay()) + '.' : G.cleared ? 'An organizer cleared this game.' : 'Another device took over this game.') + '</b><p class="muted">Nothing entered here is sent any more. Tap below to go back to the game list.</p><button class="btn ghost full" id="back2">Game list</button></div>' : '';
+    var taken = G.taken ? '<div class="card" style="margin:10px;border-color:#9C3B35"><b>' + (G.closed ? 'Tournament games are closed until ' + esc(openDay()) + '.' : G.cleared ? 'An organizer cleared this game.' : G.held ? 'Another device is scoring this game.' : 'Another device took over this game.') + '</b><p class="muted">Nothing entered here is sent any more. ' + (G.held ? 'If this device should score it, open the game again from the list and take over. ' : '') + 'Tap below to go back to the game list.</p><button class="btn ghost full" id="back2">Game list</button></div>' : '';
     function col(side) {
       var dis = play && !G.taken ? "" : " disabled";
       var tk = G.taken || !canCorrect() ? " disabled" : "";
@@ -247,12 +281,13 @@
       var kl = keeperLabel(side), kset = kl !== "not set";
       return '<div class="col"><div class="colhead" style="border-color:' + colorOf(side) + '"><span class="nm">' + esc(sideName(side)) + '</span><span class="to">TO ' + countTO(side) + '/3</span></div>' +
         '<div class="g3">' + b("p goal", "goal", "Goal", "", dis) + b("p save", "saved", "Saved", "by keeper", dis) + b("p miss", "missed", "Missed", "or blocked", dis) + '</div>' +
-        '<div class="g3">' + b("s", "turnover", "Turnover", "", dis) + b("s", "2min", "2 min", "", tk) + b("s", "timeout", "Timeout", "", dis) + '</div>' +
+        '<div class="g3">' + b("s", "turnover", "Turnover", "", dis) + b("s", "2min", "2 min", "", tk) + b(countTO(side) < 3 ? "s to" : "s", "timeout", "Timeout", "", dis) + '</div>' +
         '<div class="g3">' + b("c y", "yellow", "Yellow", "", tk) + b("c r", "red", "Red", "", tk) + b("c b", "blue", "Blue", "", tk) + '</div>' +
         '<button class="act k' + (kset ? '' : ' unset') + '" data-a="gk" data-s="' + side + '"' + tk + '><span class="kl">GK</span><span class="kn">' + (kset ? esc(kl) : 'Not set') + '</span><span class="kc">' + (kset ? 'Change' : 'Set') + '</span><span class="kch">&rsaquo;</span></button></div>';
     }
     $app.innerHTML = topbar(head) + taken + '<div class="cols">' + col("A") + col("B") + '</div>' +
       (phaseBtn && !G.taken ? '<div class="ctl' + (play ? ' two' : '') + '">' + (play ? '<button class="ctlb ' + (c.running ? 'stop' : 'go') + '" id="cpp"><span>' + (c.running ? 'Stop clock' : 'Start clock') + '</span><small>' + (c.running ? 'Referees signal time out' : 'On the referees&rsquo; whistle') + '</small></button>' : '') + '<button class="ctlb ' + (play ? 'ph' : 'start') + '" id="ph"><span>' + phaseBtn[0] + '</span></button></div>' : '') +
+      (ph === "pre" || G.taken ? '' : '<button class="refb' + (c.running ? '' : ' now') + '" id="refs"><span>Cards and 2 min</span><small>For the referees: every player with a card or a suspension</small></button>') +
       (ph === "end" ? '<div class="card" style="margin:0 10px 10px" id="ftcard"></div>' : '') +
       (G.taken ? '' : '<div class="lastbar" id="lastbar"></div>') +
       '<div class="log" id="log"></div>' +
@@ -260,6 +295,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-a]"), function (b) { b.onclick = function () { action(b.getAttribute("data-a"), b.getAttribute("data-s")); }; });
     var p = document.getElementById("ph"); if (p) p.onclick = function () { phaseTap(phaseBtn[1], phaseBtn[0]); };
     var pp = document.getElementById("cpp"); if (pp) pp.onclick = function () { add({ type: "clock", a: clk().running ? "stop" : "start" }); };
+    var rf = document.getElementById("refs"); if (rf) rf.onclick = sanctionSheet;
     var ca = document.getElementById("cadj"); if (ca) ca.onclick = adjustSheet;
     document.getElementById("back").onclick = function () { G = null; renderPick(); };
     var b2 = document.getElementById("back2"); if (b2) b2.onclick = function () { G = null; renderPick(); };
@@ -267,6 +303,37 @@
     paintSync(); paintLog(); tick();
   }
   function countTO(side) { return L.active(G.events).filter(function (e) { return e.type === "timeout" && e.team === side; }).length; }
+  // Cards and suspensions so far, by jersey number ("" when the number was not seen).
+  function sanctions(side) {
+    var m = {};
+    L.active(G.events).forEach(function (e) {
+      if (e.type !== "pun" || e.team !== side) return;
+      var k = e.n == null ? "" : String(e.n); m[k] = m[k] || { yellow: 0, "2min": 0, red: 0, blue: 0 }; m[k][e.k]++;
+    });
+    return m;
+  }
+  function pips(u) {
+    if (!u) return "";
+    var h = ""; ["yellow", "2min", "red", "blue"].forEach(function (k) { for (var i = 0; i < u[k]; i++) h += '<i class="pip ' + k.replace("2min", "two") + '">' + (k === "2min" ? "2" : "") + '</i>'; });
+    return h;
+  }
+  // One tap for the referees while the clock is stopped (JM and Thomas, Dec 24): who has what already.
+  function sanctionSheet() {
+    var out = L.suspensions(G.events, clk().now);
+    function team(s) {
+      var m = sanctions(s), ro = {}, yc = 0; sideRoster(s).forEach(function (p) { ro[p.n] = p.name; });
+      var keys = Object.keys(m).sort(function (a, b) { var x = parseInt(a, 10), y = parseInt(b, 10); return (isNaN(x) ? 100 : x) - (isNaN(y) ? 100 : y) || (a < b ? 1 : -1); });
+      keys.forEach(function (k) { yc += m[k].yellow; });
+      return '<div class="rt"><div class="rth" style="border-color:' + colorOf(s) + '"><b>' + esc(sideName(s)) + '</b><span>Yellow cards: ' + yc + '</span></div>' +
+        (keys.map(function (k) {
+          var u = m[k], off = /^[A-D]$/.test(k), left = out.filter(function (x) { return x.team === s && k !== "" && String(x.n) === k; })[0];
+          var words = [["yellow", "yellow"], ["2min", "x 2 min"], ["red", "red"], ["blue", "blue"]].filter(function (w) { return u[w[0]]; }).map(function (w) { return w[0] === "2min" ? u[w[0]] + " " + w[1] : (u[w[0]] > 1 ? u[w[0]] + " " : "") + w[1]; }).join(", ");
+          return '<div class="rr"><b class="rn">' + (k === "" ? "?" : k) + '</b><span class="rw"><span>' + (k === "" ? "Number not seen" : off ? "Official " + k : esc(ro[k] || "Not on roster")) + '</span><small>' + words + (left ? ' · back in ' + L.fmt(left.left) : '') + '</small>' +
+            (k !== "" && !off && u["2min"] === 2 && !u.red ? '<small class="w">Next 2 min is the third: red card</small>' : k !== "" && !off && u["2min"] > 2 && !u.red ? '<small class="w">Three suspensions, red card not entered</small>' : '') + '</span><span class="rp">' + pips(u) + '</span></div>';
+        }).join("") || '<p class="hint" style="margin:10px 0">No card or suspension.</p>') + '</div>';
+    }
+    openSheet('<h2>Cards and 2 min · ' + L.fmt(clk().now) + '<button data-close>&times;</button></h2><div class="rts">' + team("A") + team("B") + '</div><p class="hint" style="margin:10px 0 0">A player who is not listed has no card and no suspension.</p>');
+  }
   function keeperLabel(side) {
     var k = null; L.active(G.events).forEach(function (e) { if (e.type === "gk" && e.team === side) k = e.n; });
     if (k == null) return "not set";
@@ -326,14 +393,16 @@
     opts = opts || {};
     var list = sideRoster(side);
     if (opts.gkFirst) list = list.filter(function (p) { return p.gk; }).concat(list.filter(function (p) { return !p.gk; }));
-    var html = list.map(function (p) { return '<button data-n="' + p.n + '" class="' + (p.gk ? "gk" : "") + '"><b>' + p.n + '</b><small>' + esc(p.name.split(" ").slice(-1)[0]) + (p.gk ? " GK" : "") + '</small></button>'; }).join("");
-    if (opts.officials) html += ["A", "B", "C", "D"].map(function (o) { return '<button data-n="' + o + '" class="unk"><b>' + o + '</b><small>Official</small></button>'; }).join("");
+    var has = opts.officials ? sanctions(side) : {}; // the card buttons show what each player already has
+    var pp = function (k) { return has[k] ? '<span class="pp">' + pips(has[k]) + '</span>' : ""; };
+    var html = list.map(function (p) { return '<button data-n="' + p.n + '" class="' + (p.gk ? "gk" : "") + '"><b>' + p.n + '</b><small>' + esc(p.name.split(" ").slice(-1)[0]) + (p.gk ? " GK" : "") + '</small>' + pp(p.n) + '</button>'; }).join("");
+    if (opts.officials) html += ["A", "B", "C", "D"].map(function (o) { return '<button data-n="' + o + '" class="unk"><b>' + o + '</b><small>Official</small>' + pp(o) + '</button>'; }).join("");
     return '<div class="players">' + html + '</div><div class="keypad"><input id="othn" inputmode="numeric" maxlength="2" placeholder="Other number"><button class="btn" id="othok">OK</button><button class="btn unkb" data-n="">Unknown</button></div>' +
-      (list.length ? '' : '<p class="hint" style="margin-top:8px">No roster on file for this team yet: type the shirt number.</p>');
+      (list.length ? '' : '<p class="hint" style="margin-top:8px">No roster on file for this team yet: type the jersey number.</p>');
   }
   function bindGrid(cb) {
     Array.prototype.forEach.call($sheet.querySelectorAll("[data-n]"), function (b) { b.onclick = function () { var v = b.getAttribute("data-n"); cb(v === "" ? null : (/^[A-D]$/.test(v) ? v : Number(v))); }; });
-    document.getElementById("othok").onclick = function () { var v = document.getElementById("othn").value.trim(); if (!/^[0-9]{1,2}$/.test(v)) { toast("Type a shirt number from 0 to 99."); return; } cb(Number(v)); };
+    document.getElementById("othok").onclick = function () { var v = document.getElementById("othn").value.trim(); if (!/^[0-9]{1,2}$/.test(v)) { toast("Type a jersey number from 0 to 99."); return; } cb(Number(v)); };
   }
 
   // Half court seen from the attack, goal at the top, like the shot map of the match center. Each position
@@ -373,7 +442,8 @@
       openSheet('<h2>' + L.PUNS[a] + ' · ' + esc(nm) + '<button data-close>&times;</button></h2>' +
         (a === "blue" ? '<p class="hint">Blue card: shown after a red card when a written report follows. Enter the red card first.</p>' : '') +
         playerGrid(side, { officials: true }));
-      bindGrid(function (n) { closeSheet(); add({ type: "pun", team: side, n: n, k: k }); toast(L.PUNS[k] + " · " + (n == null ? "unknown" : (/^[A-D]$/.test(n) ? "Official " + n : "#" + n))); });
+      bindGrid(function (n) { closeSheet(); add({ type: "pun", team: side, n: n, k: k }); var u = n == null || /^[A-D]$/.test(n) ? null : sanctions(side)[n];
+        toast(L.PUNS[k] + " · " + (n == null ? "unknown" : (/^[A-D]$/.test(n) ? "Official " + n : "#" + n)) + (k === "2min" && u && u["2min"] === 3 && !u.red ? ". Third suspension: enter the red card." : "")); });
     } else if (a === "timeout") {
       openSheet('<h2>Team timeout · ' + esc(nm) + '<button data-close>&times;</button></h2><p class="muted">The clock stops. Tap Start clock on the whistle when play restarts.</p><button class="btn pri full" id="ok">Timeout ' + esc(nm) + '</button>');
       document.getElementById("ok").onclick = function () { closeSheet(); add({ type: "timeout", team: side }); };

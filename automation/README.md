@@ -17,7 +17,7 @@ automation/               generator (this folder)
 | Teams Master | teams (name, division, group, jersey home/away) |
 | Games Schedule | games (schedule, scores, jersey Q/R, refs, table crew) |
 | Standings Engine | standings (Pts/GF/GA/GD, rank) — displayed verbatim |
-| Individuals Stats Men / Women | top scorers |
+| Individuals Stats Men / Women | top scorers, for games kept on paper only (games scored in the app come from the app at Full time, with the goalkeepers) |
 | Referees Master | referee pairs |
 
 Static sections (concession, lottery, sponsors, physio, press, quiz, history) are preserved

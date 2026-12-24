@@ -83,7 +83,7 @@
         '<span class="rs-orole">' + o[1] + '</span></div>';
     }).join("");
     return '<div class="rs-ed">' +
-      '<div class="rs-edhead"><h3><i class="ti ti-droplet"></i> Jersey colors</h3><span class="muted rs-small">Two different shirt colors for the court players. When both teams have the same main color, the second team listed for the game wears its second color.</span></div>' +
+      '<div class="rs-edhead"><h3><i class="ti ti-droplet"></i> Jersey colors</h3><span class="muted rs-small">Two different jersey colors for the court players. When both teams have the same main color, the second team listed for the game wears its second color.</span></div>' +
       '<div class="rs-clist">' + colSel("home", "Main jersey") + colSel("away", "Second jersey") + '</div>' +
       '<div class="rs-edhead"><h3><i class="ti ti-users"></i> Players <span class="rs-count" id="rs-count"></span></h3><span class="muted rs-small">Up to ' + MAXP + ' players, the same lines as the game sheet. Every player needs a jersey number and a position.</span></div>' +
       '<div class="rs-plist">' + rows + '</div>' +

@@ -90,6 +90,7 @@ async function siteRosters(sheets){
 // the Standings Engine so standings, the playoff bracket and data.js follow. Never blocks the deploy.
 // LIVE_FINALS_FILE (tests): read the finals from a file and change the workbook in memory only.
 const LIVE_URL=process.env.LIVE_URL||"https://calcup-2027.netlify.app/.netlify/functions/live";
+let FEED=null; // games at Full time in the scoring app, with their scorers and goalkeepers
 async function appScores(sheets){
   const file=process.env.LIVE_FINALS_FILE, local=process.argv.indexOf("--local")>=0;
   const tok=process.env.VOTE_SYNC_TOKEN;
@@ -101,23 +102,25 @@ async function appScores(sheets){
   let feed;
   try{ feed=file?JSON.parse(readFileSync(file,"utf8")):await call("finals"); }
   catch(e){ console.warn("App scores not read, workbook scores used as they are: "+e.message); return; }
+  FEED=feed;
   // Up to 3 passes: a score written for a group or semi final game names the teams of the next
   // playoff game, which can then take its own score in the same run.
   for(let pass=1;pass<=3;pass++){
-    const plan=M.planAppScores(sheets, feed.games||{}, feed.written||{});
+    const plan=M.planAppScores(sheets, feed.games||{}, feed.written||{}, feed.cleared||{});
     plan.notes.forEach(n=>console.log("App score: "+n));
     const last=!plan.writes.length||pass===3; // warnings once, from the final state
     if(last) plan.warnings.forEach(w=>console.warn("APP SCORE: "+w));
-    if(file){ plan.apply(); Object.assign(feed.written=feed.written||{}, plan.record); if(!plan.writes.length) return; console.log("Test run: "+plan.writes.length+" range(s) applied in memory only."); continue; }
-    if(Object.keys(plan.record).length&&!plan.writes.length){ try{ await call("written",{written:plan.record}); }catch(e){ console.warn("App score ledger not updated: "+e.message); } }
+    if(file){ plan.apply(); Object.assign(feed.written=feed.written||{}, plan.record); feed.cleared={}; if(!plan.writes.length) return; console.log("Test run: "+plan.writes.length+" range(s) applied in memory only."); continue; }
+    if((Object.keys(plan.record).length||Object.keys(plan.gone).length)&&!plan.writes.length){ try{ await call("written",{written:plan.record,cleared:plan.gone}); }catch(e){ console.warn("App score ledger not updated: "+e.message); } }
     if(!plan.writes.length) return;
     plan.apply(); // data.js shows the app score even if the workbook write below fails
     try{
       const {writeGraph,readGraph}=await import("./graph.mjs");
       await writeGraph(plan.writes);
-      await call("written",{written:plan.record});
-      Object.assign(feed.written=feed.written||{}, plan.record);
-      console.log("App scores written to Games Schedule: "+Object.keys(plan.record).join(", "));
+      await call("written",{written:plan.record,cleared:plan.gone});
+      Object.assign(feed.written=feed.written||{}, plan.record); feed.cleared={};
+      Object.keys(plan.gone).forEach(n=>{ delete feed.written[n]; });
+      console.log("App scores written to Games Schedule: "+(Object.keys(plan.record).join(", ")||"none")+(Object.keys(plan.gone).length?". Taken out: "+Object.keys(plan.gone).join(", "):""));
       Object.assign(sheets, await readGraph(["Games Schedule","Standings Engine"]));
     }catch(e){ console.warn("APP SCORE WORKBOOK WRITE FAILED (data.js shows the app score, standings wait for the next run): "+e.message); return; }
   }
@@ -192,8 +195,15 @@ async function getSheets(names){
   out.games=keep(model.games, base.games);
   out.referees=keep(model.referees, base.referees);
   out.standings=keep(model.standings, base.standings);
-  out.scorers=model.scorers;
   if(model.rosters) out.rosters=model.rosters;
+  // Leaderboards: player by player from the scoring app, games at Full time only. A game kept on paper counts
+  // from the Game 1 to Game 5 columns of the Individuals Stats tabs. App not reachable: last published lists stay.
+  const li=process.argv.indexOf("--local")>=0;
+  if(FEED||li||!process.env.VOTE_SYNC_TOKEN){
+    const lead=M.planLeaders(sheets, out.games, out.teams, out.rosters||base.rosters, (FEED&&FEED.games)||{});
+    lead.warnings.forEach(w=>console.warn("LEADERBOARD: "+w));
+    out.scorers=lead.scorers; out.keepers=lead.keepers;
+  } else console.warn("LEADERBOARD: scoring app not read, lists kept as published.");
   if(model.registration) out.registration=model.registration;
   if(voting) out.voting=voting.public;
   await syncVoters(voting);
@@ -205,5 +215,5 @@ async function getSheets(names){
   if(h(prev)===h(next)){ console.log("No data change, skipping deploy."); writeFileSync(process.env.CHANGED_FLAG||"/tmp/changed","0"); process.exit(0); }
   writeFileSync(DATAJS,next);
   writeFileSync(process.env.CHANGED_FLAG||"/tmp/changed","1");
-  console.log("data.js regenerated. teams="+out.teams.length+" games="+out.games.length+" scorersM="+model.scorers.M.length+" scorersW="+model.scorers.W.length);
+  console.log("data.js regenerated. teams="+out.teams.length+" games="+out.games.length+" scorersM="+out.scorers.M.length+" scorersW="+out.scorers.W.length+" keepersM="+((out.keepers||{}).M||[]).length+" keepersW="+((out.keepers||{}).W||[]).length);
 })().catch(e=>{ console.error("GENERATOR ERROR:",e.message); process.exit(1); });

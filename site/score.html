@@ -76,6 +76,8 @@ a.btn{text-decoration:none}
 .act.goal:after{background:#22B07D}.act.save:after{background:#9B7BE0}.act.miss:after{background:#8698AD}
 /* cards in their full color (Thomas, Dec 24) */
 .act.y{background:#F7CE00;border-color:#F7CE00;color:#1A1400}.act.r{background:#D92B2B;border-color:#D92B2B;color:#fff}.act.b{background:#2563EB;border-color:#2563EB;color:#fff}
+/* team time out in the color of the green card, plain once the three are used (Thomas, Dec 24) */
+.act.to{background:#15803D;border-color:#15803D;color:#fff;font-weight:700}.act.to:active:not(:disabled){background:#15803D;filter:brightness(.85)}
 .act.c{font-weight:700}.act.y:active:not(:disabled),.act.r:active:not(:disabled),.act.b:active:not(:disabled){filter:brightness(.85)}.act.y:active:not(:disabled){background:#F7CE00}.act.r:active:not(:disabled){background:#D92B2B}.act.b:active:not(:disabled){background:#2563EB}
 .act.k{height:40px;flex-direction:row;justify-content:flex-start;gap:8px;padding:0 10px;background:transparent;border-color:var(--line2);font-size:13px}
 .act.k .kl{flex:none;font-size:10px;font-weight:700;letter-spacing:.1em;color:var(--muted)}
@@ -90,6 +92,16 @@ a.btn{text-decoration:none}
 .ctlb.stop{background:#C62828;border-color:#C62828;color:#fff}.ctlb.go{background:#12805C;border-color:#12805C;color:#fff}
 .ctlb.ph{font-size:12px}.ctlb.start{background:var(--orange);border-color:var(--orange);color:#1E0E00}
 .ctlb:active{filter:brightness(.9)}
+/* cards and suspensions for the referees */
+.refb{display:flex;flex-direction:column;align-items:center;justify-content:center;width:calc(100% - 16px);height:50px;margin:0 8px 10px;border:1px solid var(--line2);border-radius:3px;background:var(--tile);color:var(--ink);font-size:14px;font-weight:700;line-height:1}
+.refb small{margin-top:5px;font-size:10px;font-weight:500;opacity:.8}.refb.now{background:#EAF0F6;border-color:#EAF0F6;color:#0A1420}
+.pip{display:inline-flex;align-items:center;justify-content:center;width:13px;height:18px;margin-left:3px;border-radius:2px;font:800 11px/1 var(--font);vertical-align:middle}
+.pip.yellow{background:#F7CE00}.pip.red{background:#D92B2B}.pip.blue{background:#2563EB}.pip.two{width:18px;background:#fff;color:#0A1420}
+.pp{display:block;height:13px;margin-top:4px;line-height:13px}.pp .pip{width:9px;height:13px;margin:0 1px;font-size:9px}.pp .pip.two{width:13px}
+.rts{display:grid;gap:14px}.rth{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid;padding-bottom:6px;font-size:14px}.rth span{font-size:12px;color:var(--muted)}
+.rr{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}.rn{flex:none;width:38px;font-size:26px;line-height:1;font-variant-numeric:tabular-nums}
+.rw{flex:1;min-width:0;font-size:15px;font-weight:600}.rw small{display:block;margin-top:3px;font-size:12.5px;font-weight:500;color:#B9C7D6}.rw small.w{color:#FFB86B;font-weight:700}.rp{flex:none;white-space:nowrap}.rp .pip{width:17px;height:24px;font-size:14px}.rp .pip.two{width:24px}
+@media (min-width:700px){.rts{grid-template-columns:1fr 1fr;gap:24px}}
 /* log */
 .log{margin:4px 8px 16px;border-top:1px solid var(--line)}
 .log h3{margin:0;padding:10px 4px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center}

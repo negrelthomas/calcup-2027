@@ -34,6 +34,7 @@
 //   VOTE_SYNC_TOKEN   shared with the GitHub Action, protects op=finals and op=written
 //   LIVE_OPEN         when real games open for scoring: a date, or "now". Default: REAL_OPEN in live-core.js
 //                     (Friday Jan 29, 2027, noon Pacific). Before it only practice games P1 to P3 work.
+//   LIVE_TEST_GAME    one game number an organizer may score before the opening, for a test. Empty otherwise.
 //   GITHUB_DISPATCH_TOKEN  fine grained GitHub token, repository calcup-2027 only, Contents read and
 //                     write. Without it nothing is dispatched and the scheduled run picks finals up.
 import { getStore } from "@netlify/blobs";
@@ -86,6 +87,7 @@ async function update(st, key, fn) {
 
 async function saveSummary(st, no, game) {
   const line = { ...core.summary(game.meta, game.events, Date.now()), teamA: game.meta.teamA, teamB: game.meta.teamB, practice: !!game.meta.practice, at: Date.now() };
+  if (line.phase === "end") line.sg = sha(JSON.stringify(core.leaders(game.meta, game.events))).slice(0, 12); // scorers and goalkeepers
   let prev = null;
   await update(st, "summary", (cur) => { prev = (cur && cur[no]) || null; return { value: { ...(cur || {}), [no]: line } }; });
   return { prev, line };
@@ -98,10 +100,10 @@ function closedOk(e, byId) {
   return false;
 }
 
-// A game that just reached Full time, or whose score changed after Full time (a goal voided or added).
+// A game that just reached Full time, or whose score, scorers or goalkeeper figures changed after Full time.
 export function turnedFinal(prev, line) {
   if (!line || line.practice || line.phase !== "end") return false;
-  return !prev || prev.phase !== "end" || prev.a !== line.a || prev.b !== line.b;
+  return !prev || prev.phase !== "end" || prev.a !== line.a || prev.b !== line.b || prev.sg !== line.sg;
 }
 
 // Real games take no entry before the opening time, not even from an organizer. Practice games always do.
@@ -110,6 +112,13 @@ export function realOpenAt() {
   if (/^now$/i.test(v)) return 0;
   const t = Date.parse(v);
   return isFinite(t) ? t : Date.parse(core.REAL_OPEN);
+}
+
+// Test of the final score path before the tournament: LIVE_TEST_GAME (one game number) opens that game
+// for an organizer session only. Empty or absent the rest of the time.
+export function testOpen(no, me) {
+  const t = String(process.env.LIVE_TEST_GAME || "").trim();
+  return !!t && t === no && !!me && me.role === "admin";
 }
 
 const REPO = process.env.GITHUB_REPO || "negrelthomas/calcup-2027";
@@ -188,8 +197,14 @@ export default async (req) => {
         const s = (await st.get("summary", { type: "json" })) || {};
         const games = {};
         for (const [no, x] of Object.entries(s)) if (x && !x.practice && x.phase === "end") games[no] = { a: x.a, b: x.b, phase: x.phase, teamA: x.teamA, teamB: x.teamB, at: x.at };
+        // goals per player and saves per goalkeeper, only for games at Full time
+        await Promise.all(Object.keys(games).map(async (no) => {
+          const g = await st.get("game/" + no, { type: "json" });
+          if (g) games[no].stats = core.leaders(g.meta, g.events);
+        }));
         const written = (await st.get("written", { type: "json" })) || {};
-        return json({ games, written, serverNow: Date.now() });
+        const cleared = (await st.get("cleared", { type: "json" })) || {};
+        return json({ games, written, cleared, serverNow: Date.now() });
       }
       if (op === "written" && req.method === "POST") {
         const add = {};
@@ -198,7 +213,12 @@ export default async (req) => {
           add[no] = { a: v.a, b: v.b, at: Date.now() };
         }
         await update(st, "written", (cur) => ({ value: { ...(cur || {}), ...add } }));
-        return json({ ok: true, written: Object.keys(add) });
+        const gone = Object.keys((body && body.cleared) || {}).filter((n) => GAME_RE.test(n));
+        if (gone.length) {
+          await update(st, "written", (cur) => { const v = { ...(cur || {}) }; gone.forEach((n) => { delete v[n]; }); return { value: v }; });
+          await update(st, "cleared", (cur) => { const v = { ...(cur || {}) }; gone.forEach((n) => { delete v[n]; }); return { value: v }; });
+        }
+        return json({ ok: true, written: Object.keys(add), cleared: gone });
       }
       return err(405, "method");
     }
@@ -208,7 +228,7 @@ export default async (req) => {
     if (!me) return err(401, "signin", "Sign in again.");
     const no = String((body && body.no) || "");
     if (!GAME_RE.test(no)) return err(400, "bad_game");
-    if ((op === "setup" || op === "push") && !/^P/.test(no) && Date.now() < realOpenAt()) return err(403, "not_open", "Real games are closed until the tournament. Use a practice game.");
+    if ((op === "setup" || op === "push") && !/^P/.test(no) && Date.now() < realOpenAt() && !testOpen(no, me)) return err(403, "not_open", "Real games are closed until the tournament. Use a practice game.");
     const dev = str(body && body.dev, 40);
     const key = "game/" + no;
 
@@ -263,7 +283,10 @@ export default async (req) => {
       if (me.role !== "admin") return err(403, "admin_only", "Only an organizer can reset a game.");
       await st.delete(key);
       await update(st, "summary", (cur) => { const v = { ...(cur || {}) }; delete v[no]; return { value: v }; });
-      return json({ ok: true });
+      // A score this app already wrote to the master file is taken out by the workflow, which runs at once.
+      const wrote = ((await st.get("written", { type: "json" })) || {})[no];
+      if (wrote) { await update(st, "cleared", (cur) => ({ value: { ...(cur || {}), [no]: { a: wrote.a, b: wrote.b } } })); await notifyFinal(no, wrote); }
+      return json({ ok: true, workbook: !!wrote });
     }
 
     return err(404, "unknown_op");

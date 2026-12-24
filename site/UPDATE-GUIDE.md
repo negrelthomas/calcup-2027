@@ -39,7 +39,16 @@ Other things you can just say:
 
 - Tournament games take no entry before Friday, January 29, noon Pacific, not even from an organizer. Practice games P1 to P3 always work and never count.
 - To open earlier, set the Netlify variable `LIVE_OPEN` (a date, or `now`) and redeploy.
-- Shots: tap the place on the half court (goal at the top, left and right as the attackers see it), then the shooter. Cards are shown in their full color.
+- The app opens without internet once it has been opened online on that device (line "This device can open the app without internet" at the bottom of the game list). Games can be started, scored and closed offline; everything is sent when the connection returns.
+- At Full time the score goes to Games Schedule and the standings, the goals to Top scorers and the saves to Top goalkeepers. Nothing goes to these lists during a game. A correction after Full time updates them again.
+- Top goalkeepers rank on save % (saves divided by shots on target, empty net goals left out), then on saves. A goalkeeper needs a quarter of the shots on target against the team to be ranked (KEEPER_MIN_SHARE in automation/mapper.mjs).
+- A goal entered with Unknown counts in the score but for no player. The Action log lists these goals under LEADERBOARD.
+- Game kept on paper: type the score in Games Schedule and the goals in the Game 1 to Game 5 columns of Individuals Stats Men or Women. A game already in the app is not counted twice. Goalkeeper figures only come from the app.
+- Clear a game (organizers) also takes the score it wrote out of Games Schedule. A score typed by hand stays.
+- Test of the full path before the tournament: Netlify variable LIVE_TEST_GAME = one game number opens that game for an organizer only. Remove it after the test.
+- Backup paper sheets: gamesheet.html, buttons Print Fri, Print Sat, Print Sun, then Print at the top right (Letter, portrait, one page per game).
+- Shots: tap the place on the half court (goal at the top, left and right as the attackers see it), then the shooter. Cards are shown in their full color. Timeout is green like the team's green card, and turns plain once the three are used.
+- Cards and 2 min: the button under the clock lists every player and official with a card or a suspension, for both teams, in one tap. It turns white when the clock is stopped, for the referees. A player with two suspensions is marked, because the third means a red card. The player tiles of the card buttons show the same marks. The app never enters the red card by itself.
 - Video for the table crews: `assets/video/CalCup_2027_Live_scoring.mp4`. Film it again when the app screens change.
 
 ## Before the event — locking 2027 data

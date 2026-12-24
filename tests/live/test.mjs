@@ -205,5 +205,88 @@ t("no Full time, no signing status", L.sheet({ halfLen: 25 }, [], null, Date.now
   process.env.LIVE_OPEN = "2027-01-28T09:00:00-08:00"; at("2027-01-28T10:00:00-08:00"); x = await go("setup", (await call("login", { body: { pin: "123456", name: "T" } })).j.token, "21", { meta: {} }); t("LIVE_OPEN opens earlier", x.s === 200, x);
   Date.now = real; process.env.LIVE_OPEN = "now";
 }
+
+// ---------- one game opened for the end to end test, and scores taken out after Clear a game (Dec 24) ----------
+{
+  const real = Date.now, L2 = process.env.LIVE_OPEN; delete process.env.LIVE_OPEN; Date.now = () => Date.parse("2027-01-11T12:00:00-08:00");
+  const k1 = (await call("login", { body: { pin: "123456", name: "Table 1" } })).j.token, k2 = (await call("login", { body: { pin: "adm", name: "Org" } })).j.token;
+  const go = (op, token, no, extra) => call(op, { token, body: { no, dev: "dt", takeover: true, clientNow: Date.now(), ...extra } });
+  const fin = () => call("finals", { headers: { "x-sync-token": "sync" } });
+  const wr = (body) => call("written", { body, headers: { "x-sync-token": "sync" } });
+  let x = await go("setup", k2, "22", { meta: {} }); t("no test game set: an organizer cannot open a real game", x.s === 403, x);
+  process.env.LIVE_TEST_GAME = "22";
+  x = await go("setup", k1, "22", { meta: {} }); t("test game: a scorer still cannot open it", x.s === 403, x);
+  x = await go("setup", k2, "23", { meta: {} }); t("test game: the other real games stay closed", x.s === 403, x);
+  x = await go("setup", k2, "22", { meta: { teamA: "ch-w", teamB: "sd-w", halfLen: 25 } }); t("test game: an organizer opens it", x.s === 200, x);
+  sent.length = 0; await go("push", k2, "22", { events: [ev({ type: "phase", p: "h1", t: 0 }), goal("A", 7, 10), ev({ type: "phase", p: "end", t: 20 })] });
+  t("test game: Full time sends the dispatch", sent.length === 1 && sent[0].b.client_payload.no === "22", sent);
+  await wr({ written: { 22: { a: 1, b: 0 } } }); sent.length = 0;
+  x = await go("reset", k2, "22"); t("clear a game already in the master file: workflow runs at once", x.s === 200 && x.j.workbook === true && sent.length === 1, { x, sent });
+  x = await fin(); t("cleared game listed for the workflow, no longer final", !x.j.games["22"] && x.j.cleared["22"] && x.j.cleared["22"].a === 1, x.j);
+  await wr({ written: {}, cleared: { 22: 1 } }); x = await fin(); t("ledger and list emptied after the workflow", !x.j.cleared["22"] && !x.j.written["22"], x.j);
+  sent.length = 0; x = await go("reset", k2, "21"); t("clear a game never written: no workflow run", x.j.workbook === false && sent.length === 0, x);
+  delete process.env.LIVE_TEST_GAME; Date.now = real; process.env.LIVE_OPEN = L2;
+
+  const H = ["Game #", "NameTeam A", "NameTeam B", "Score Team A", "Score Team B"];
+  const book = (a, b) => ({ "Games Schedule": [H, [22, "Calheat W", "San Diego W", a, b]] });
+  let p = M.planAppScores(book(1, 0), {}, { 22: { a: 1, b: 0 } }, { 22: { a: 1, b: 0 } });
+  t("cleared: the app score is taken out of the master file", p.writes.length === 1 && JSON.stringify(p.writes[0].values) === '[["",""]]' && p.gone["22"], p);
+  p = M.planAppScores(book(14, 9), {}, {}, { 22: { a: 1, b: 0 } }); t("cleared: a score typed by hand stays", !p.writes.length && p.warnings.length === 1 && p.gone["22"], p);
+  p = M.planAppScores(book("", ""), {}, {}, { 22: { a: 1, b: 0 } }); t("cleared: empty cells, nothing written", !p.writes.length && !p.warnings.length && p.gone["22"], p);
+  p = M.planAppScores(book(1, 0), { 22: { a: 5, b: 4, phase: "end", teamA: "ch-w", teamB: "sd-w" } }, { 22: { a: 1, b: 0 } }, { 22: { a: 1, b: 0 } });
+  t("cleared then scored again: the new score wins", !p.gone["22"] && JSON.stringify(p.writes[0].values) === "[[5,4]]", p);
+}
+
+// ---------- leaderboards: per player, only at Full time (Dec 24) ----------
+{
+  const k = (await call("login", { body: { pin: "123456", name: "LB" } })).j.token;
+  const go = (op, no, extra) => call(op, { token: k, body: { no, dev: "lb", clientNow: Date.now(), ...extra } });
+  const fin = async () => (await call("finals", { headers: { "x-sync-token": "sync" } })).j.games;
+  const shot = (team, n, r, z, t) => ev({ type: "shot", team, n, r, z, t }), gk = (team, n, t) => ev({ type: "gk", team, n, t });
+  await go("setup", "11", { meta: { teamA: "ch-w", teamB: "sd-w", halfLen: 25 } });
+  await go("push", "11", { events: [gk("A", 0, 0), gk("B", 1, 0), ev({ type: "phase", p: "h1", t: 0 }), shot("A", 7, "goal", "LW", 10), shot("A", 7, "goal", "7M", 20), shot("A", null, "goal", "CB", 30), shot("A", 9, "saved", "CB", 40),
+    shot("B", 4, "saved", "CB", 50), shot("B", 4, "goal", "EN", 60), shot("B", 5, "missed", "CB", 70), shot("B", 5, "blocked", "CB", 80), gk("A", 16, 90), shot("B", 6, "goal", "PV", 100)] });
+  t("during the game nothing goes to the leaderboards", !(await fin())["11"]);
+  const end = ev({ type: "phase", p: "end", t: 3000 }); sent.length = 0; await go("push", "11", { events: [end] });
+  let f = (await fin())["11"]; const S = f && f.stats;
+  t("Full time: goals by jersey number", S && S.A.g["7"] === 2 && S.B.g["4"] === 1 && S.B.g["6"] === 1 && S.noShooter.A === 1, S);
+  t("Full time: saves by the goalkeeper in goal, empty net, misses and blocks left out", S && JSON.stringify(S.A.k) === '{"0":[1,1],"16":[0,1]}' && JSON.stringify(S.B.k) === '{"1":[1,4]}', S);
+  t("Full time: one dispatch", sent.length === 1, sent.length);
+  const g7 = (await call("game&no=11")).j.events.find((e) => e.type === "shot" && e.n === 9);
+  await go("push", "11", { events: [ev({ type: "void", ref: g7.id }), shot("A", 9, "missed", "CB", 40)] });
+  t("goalkeeper figure corrected after Full time, same score: sent again", sent.length === 2 && JSON.stringify((await fin())["11"].stats.B.k) === '{"1":[0,3]}', sent.length);
+  await go("push", "11", { events: [ev({ type: "note", text: "remark" })] }); t("a remark sends nothing", sent.length === 2, sent.length);
+
+  const teams = [{ id: "ch-w", division: "W" }, { id: "sd-w", division: "W" }, { id: "seattle", division: "M" }, { id: "denver", division: "M" }];
+  const games = [{ no: 1, teamA: "ch-w", teamB: "sd-w" }, { no: 2, teamA: "sd-w", teamB: "ch-w" }, { no: 3, teamA: "seattle", teamB: "denver" }, { no: 4, teamA: "tbd-w1", teamB: "tbd-w2" }];
+  const ros = { "ch-w": [{ name: "Ana Seven", n: 7 }, { name: "Gia Zero", n: 0, pos: "GK" }, { name: "Gil Sixteen", n: 16, pos: "GK" }, { name: "Coach", n: null, official: true }], "sd-w": [{ name: "Kay One", n: 1, pos: "GK" }], seattle: [{ name: "Felix Seven", n: 7 }] };
+  const st = (Ag, Ak, Bg, Bk) => ({ A: { g: Ag, k: Ak }, B: { g: Bg, k: Bk }, noShooter: { A: 1, B: 0 }, noKeeper: { A: 0, B: 0 } });
+  const H = ["Team", "Position", "Jersey #", "First Name", "Last Name", "Game 1", "Game 2", "Game 3", "Game 4", "Total Goals"];
+  const sh = { "Individuals Stats Men": [["title"], H, ["Seattle", "LB", 7, "Felix", "Seven", 5, "", "", "", 5]], "Individuals Stats Women": [["title"], H, ["Calheat W", "LB", 7, "Ana", "Seven", 9, 3, "", "", 12]] };
+  let P = M.planLeaders(sh, games, teams, ros, { 1: { a: 5, b: 1, phase: "end", teamA: "ch-w", teamB: "sd-w", stats: st({ 7: 4 }, { 0: [10, 30], 16: [1, 1] }, { 22: 1 }, { 1: [12, 30] }) } });
+  t("paper game added to the app game, app game not counted twice", P.scorers.W[0].player === "Ana Seven" && P.scorers.W[0].goals === 7, P.scorers.W);
+  t("game on paper only: typed goals", P.scorers.M.length === 1 && P.scorers.M[0].goals === 5 && P.scorers.M[0].player === "Felix Seven", P.scorers.M);
+  t("number not on the roster shown by number and reported", P.scorers.W.some((x) => x.player === "No. 22") && P.warnings.some((w) => /number 22/.test(w)), P);
+  t("goalkeepers ranked on save %, saves shown, 1 save on 1 shot not ranked", JSON.stringify(P.keepers.W.map((x) => [x.player, x.pct, x.saves])) === '[["Kay One",40,12],["Gia Zero",33.3,10]]', P.keepers.W);
+  P = M.planLeaders(sh, games, teams, ros, { 2: { phase: "end", teamA: "ch-w", teamB: "sd-w", stats: st({ 7: 2 }, {}, {}, { 1: [3, 9] }) }, 4: { phase: "end", stats: st({ 1: 1 }, {}, {}, {}) }, 3: { phase: "h2", teamA: "seattle", teamB: "denver", stats: st({ 7: 30 }, {}, {}, {}) } });
+  t("sides swapped in the app: right teams", P.scorers.W[0].goals === 11 && P.keepers.W[0].team === "sd-w", P);
+  t("game in play ignored, unknown teams wait", P.scorers.M[0].goals === 5 && P.warnings.some((w) => /Game 4/.test(w)), P);
+  P = M.planLeaders(sh, games, teams, ros, { 1: { phase: "end", teamA: "ch-w", teamB: "denver", stats: st({ 7: 4 }, {}, {}, {}) } });
+  t("wrong teams: players not counted, reported", P.warnings.length === 1 && P.scorers.W[0].goals === 12, P);
+}
+
+// ---------- the tables under the schedule hold numbers in the Game # column: never taken for games (Dec 24) ----------
+{
+  const H = ["Game #", "Div.", "NameTeam A", "NameTeam B", "Score Team A", "Score Team B", "Time Keeper", "Score Keeper"];
+  const book = () => ({ "Games Schedule": [H, [5, "W", "Calheat W", "San Diego W", "", "", "", ""], ["", "", "", "", "", "", "", ""], [5, "", "", "", "", "", "", ""], [50, "", "", "", "", "", "", ""]] });
+  let p = M.planAppScores(book(), { 5: { a: 20, b: 18, phase: "end", teamA: "ch-w", teamB: "sd-w" } }, {});
+  t("score written on the game row, not in the parameters table", p.writes.length === 1 && p.writes[0].r0 === 1 && !p.warnings.length, p);
+  p = M.planTableDuty(book(), { 5: { tk: "", sk: "Wei Wang" }, 50: { tk: "", sk: "X" } }, {});
+  t("table names written on the game row only", p.writes.length === 1 && p.writes[0].r0 === 1, p.writes);
+  const b2 = book(); b2["Games Schedule"][1][7] = "Wei Wang"; p = M.planTableDuty(b2, { 5: { tk: "", sk: "Wei Wang" } }, {});
+  t("a name already equal to the site is taken over by the sync", !p.writes.length && p.record["5-sk"] === "Wei Wang", p);
+  p = M.planTableDuty(b2, { 5: { tk: "", sk: "" } }, { "5-sk": "Wei Wang" });
+  t("then follows a change on the site", p.writes.length === 1 && p.writes[0].values[0][0] === "", p.writes);
+}
 console.log(pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);
