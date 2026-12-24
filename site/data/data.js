@@ -1957,9 +1957,9 @@ window.CALCUP = {
       "group": "W",
       "teamA": "ch-w",
       "teamB": "sd-w",
-      "scoreA": 4,
-      "scoreB": 3,
-      "status": "final",
+      "scoreA": null,
+      "scoreB": null,
+      "status": "upcoming",
       "refs": "Halina Lehto / Azadeh Ahmadi",
       "table": [
         "",
@@ -2544,28 +2544,7 @@ window.CALCUP = {
   },
   "scorers": {
     "M": [],
-    "W": [
-      {
-        "player": "Briana Jauregui",
-        "team": "sd-w",
-        "goals": 2
-      },
-      {
-        "player": "Maria del Carmen Anguiano",
-        "team": "ch-w",
-        "goals": 2
-      },
-      {
-        "player": "Maya Salles-Cunha",
-        "team": "ch-w",
-        "goals": 1
-      },
-      {
-        "player": "Mira Chew",
-        "team": "sd-w",
-        "goals": 1
-      }
-    ]
+    "W": []
   },
   "registration": {
     "M": [
@@ -2763,21 +2742,6 @@ window.CALCUP = {
   ],
   "keepers": {
     "M": [],
-    "W": [
-      {
-        "player": "Natacha Crooks",
-        "team": "ch-w",
-        "saves": 2,
-        "faced": 5,
-        "pct": 40
-      },
-      {
-        "player": "Marilia Cantagessi",
-        "team": "sd-w",
-        "saves": 1,
-        "faced": 5,
-        "pct": 20
-      }
-    ]
+    "W": []
   }
 };
