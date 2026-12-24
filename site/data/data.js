@@ -1957,13 +1957,13 @@ window.CALCUP = {
       "group": "W",
       "teamA": "ch-w",
       "teamB": "sd-w",
-      "scoreA": null,
-      "scoreB": null,
-      "status": "upcoming",
+      "scoreA": 4,
+      "scoreB": 3,
+      "status": "final",
       "refs": "Halina Lehto / Azadeh Ahmadi",
       "table": [
-        "Omar Bentahar",
-        "Jules Fortin"
+        "",
+        "Wei Wang"
       ],
       "jA": "White",
       "jB": "Blue"
@@ -1982,8 +1982,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Mathilde Cournil / Loriane Lamour",
       "table": [
-        "Omar Bentahar",
-        "Jules Fortin"
+        "",
+        "Wei Wang"
       ],
       "jA": "White",
       "jB": "Blue"
@@ -2002,8 +2002,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Teodora Bosonea / Keira Hopkinson",
       "table": [
-        "Omar Bentahar",
-        "Jules Fortin"
+        "",
+        "Wei Wang"
       ],
       "jA": "Green",
       "jB": "Black"
@@ -2021,10 +2021,7 @@ window.CALCUP = {
       "scoreB": null,
       "status": "upcoming",
       "refs": "Ezekiel McClintock / Tora Johnsen",
-      "table": [
-        "Jacqueline  Sandoval",
-        "Anais Chretien"
-      ],
+      "table": [],
       "jA": "TBD",
       "jB": "Black"
     },
@@ -2042,8 +2039,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Halina Lehto / Azadeh Ahmadi",
       "table": [
-        "Ezekiel McClintock",
-        "Anais Chretien"
+        "",
+        "Wei Wang"
       ],
       "jA": "White",
       "jB": "Blue"
@@ -2062,8 +2059,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [
-        "Benoit Crouzit",
-        "Sylwann Rodzko"
+        "",
+        "Wei Wang"
       ],
       "jA": "Black",
       "jB": "TBD"
@@ -2082,8 +2079,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Teodora Bosonea / Keira Hopkinson",
       "table": [
-        "Omar Bentahar",
-        "Ta-Wei Tu"
+        "",
+        "Wei Wang"
       ],
       "jA": "White",
       "jB": "Green"
@@ -2102,7 +2099,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Mathilde Cournil / Loriane Lamour",
       "table": [
-        "Bocheng Yu"
+        "",
+        "Wei Wang"
       ],
       "jA": "Blue",
       "jB": "Black"
@@ -2121,8 +2119,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [
-        "Bocheng Yu",
-        "Jacqueline  Sandoval"
+        "",
+        "Wei Wang"
       ],
       "jA": "White",
       "jB": "Black"
@@ -2140,10 +2138,7 @@ window.CALCUP = {
       "scoreB": null,
       "status": "upcoming",
       "refs": "Halina Lehto / Azadeh Ahmadi",
-      "table": [
-        "Bocheng Yu",
-        "Omar Bentahar"
-      ],
+      "table": [],
       "jA": "Blue",
       "jB": "TBD"
     },
@@ -2161,8 +2156,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Teodora Bosonea / Keira Hopkinson",
       "table": [
-        "Ezekiel McClintock",
-        "Marine Dunoguier"
+        "",
+        "Wei Wang"
       ],
       "jA": "White",
       "jB": "TBD"
@@ -2181,8 +2176,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Mathilde Cournil / Loriane Lamour",
       "table": [
-        "Marine Dunoguier",
-        "Natacha Crooks"
+        "",
+        "Wei Wang"
       ],
       "jA": "Blue",
       "jB": "Black"
@@ -2201,8 +2196,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [
-        "Jan Kaiser",
-        "Anais Chretien"
+        "",
+        "Wei Wang"
       ],
       "jA": "White",
       "jB": "Black"
@@ -2220,10 +2215,7 @@ window.CALCUP = {
       "scoreB": null,
       "status": "upcoming",
       "refs": "Halina Lehto / Azadeh Ahmadi",
-      "table": [
-        "Marine Dunoguier",
-        "Natacha Crooks"
-      ],
+      "table": [],
       "jA": "Blue",
       "jB": "Green"
     },
@@ -2241,8 +2233,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Teodora Bosonea / Keira Hopkinson",
       "table": [
-        "Alexander Ly",
-        "Ta-Wei Tu"
+        "",
+        "Wei Wang"
       ],
       "jA": "White",
       "jB": "TBD"
@@ -2261,8 +2253,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Mathilde Cournil / Loriane Lamour",
       "table": [
-        "Omar Bentahar",
-        "Raphael Renault"
+        "",
+        "Wei Wang"
       ],
       "jA": "Blue",
       "jB": "Black"
@@ -2281,8 +2273,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [
-        "Raphael Renault",
-        "Yogev Keidar"
+        "",
+        "Wei Wang"
       ],
       "jA": "White",
       "jB": "Black"
@@ -2300,10 +2292,7 @@ window.CALCUP = {
       "scoreB": null,
       "status": "upcoming",
       "refs": "Halina Lehto / Azadeh Ahmadi",
-      "table": [
-        "Raphael Renault",
-        "Natacha Crooks"
-      ],
+      "table": [],
       "jA": "Blue",
       "jB": "TBD"
     },
@@ -2321,8 +2310,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [
-        "Omar Bentahar",
-        "Natacha Crooks"
+        "",
+        "Wei Wang"
       ],
       "jA": "TBD",
       "jB": "TBD"
@@ -2341,8 +2330,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Teodora Bosonea / Keira Hopkinson",
       "table": [
-        "Omar Bentahar",
-        "Natacha Crooks"
+        "",
+        "Wei Wang"
       ],
       "jA": "TBD",
       "jB": "TBD"
@@ -2361,8 +2350,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Halina Lehto / Azadeh Ahmadi",
       "table": [
-        "Jackson Blackwell",
-        "Carmen Anguiano"
+        "",
+        "Wei Wang"
       ],
       "jA": "TBD",
       "jB": "TBD"
@@ -2380,10 +2369,7 @@ window.CALCUP = {
       "scoreB": null,
       "status": "upcoming",
       "refs": "Mathilde Cournil / Loriane Lamour",
-      "table": [
-        "Johanna Rydefalk",
-        "Angelica Palmi"
-      ],
+      "table": [],
       "jA": "TBD",
       "jB": "TBD"
     },
@@ -2401,8 +2387,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Teodora Bosonea / Keira Hopkinson",
       "table": [
-        "Casey Swezey",
-        "Marine Dunoguier"
+        "",
+        "Wei Wang"
       ],
       "jA": "TBD",
       "jB": "TBD"
@@ -2421,7 +2407,8 @@ window.CALCUP = {
       "status": "upcoming",
       "refs": "Mathilde Cournil / Loriane Lamour",
       "table": [
-        "Johanna Rydefalk"
+        "",
+        "Wei Wang"
       ],
       "jA": "TBD",
       "jB": "TBD"
@@ -2557,7 +2544,28 @@ window.CALCUP = {
   },
   "scorers": {
     "M": [],
-    "W": []
+    "W": [
+      {
+        "player": "Briana Jauregui",
+        "team": "sd-w",
+        "goals": 2
+      },
+      {
+        "player": "Maria del Carmen Anguiano",
+        "team": "ch-w",
+        "goals": 2
+      },
+      {
+        "player": "Maya Salles-Cunha",
+        "team": "ch-w",
+        "goals": 1
+      },
+      {
+        "player": "Mira Chew",
+        "team": "sd-w",
+        "goals": 1
+      }
+    ]
   },
   "registration": {
     "M": [
@@ -2752,5 +2760,24 @@ window.CALCUP = {
         "away": "TBD"
       }
     }
-  ]
+  ],
+  "keepers": {
+    "M": [],
+    "W": [
+      {
+        "player": "Natacha Crooks",
+        "team": "ch-w",
+        "saves": 2,
+        "faced": 5,
+        "pct": 40
+      },
+      {
+        "player": "Marilia Cantagessi",
+        "team": "sd-w",
+        "saves": 1,
+        "faced": 5,
+        "pct": 20
+      }
+    ]
+  }
 };
