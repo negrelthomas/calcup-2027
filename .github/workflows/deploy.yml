@@ -18,6 +18,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main  # a run that waited behind another one starts from the latest files
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -66,6 +68,7 @@ jobs:
             git config user.email "bot@users.noreply.github.com"
             git add site/data/data.js site/cards
             git commit -m "auto: refresh tournament data"
+            git pull --rebase --autostash origin main  # picks up a change pushed during this run
             git push
           else
             echo "No change - nothing to deploy."
