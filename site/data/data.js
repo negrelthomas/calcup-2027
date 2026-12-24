@@ -1957,9 +1957,9 @@ window.CALCUP = {
       "group": "W",
       "teamA": "ch-w",
       "teamB": "sd-w",
-      "scoreA": null,
-      "scoreB": null,
-      "status": "upcoming",
+      "scoreA": 4,
+      "scoreB": 3,
+      "status": "final",
       "refs": "Halina Lehto / Azadeh Ahmadi",
       "table": [
         "",
@@ -2303,8 +2303,8 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "P",
-      "teamA": "tbd-a4",
-      "teamB": "tbd-b4",
+      "teamA": "seattle",
+      "teamB": "men-8",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2313,7 +2313,7 @@ window.CALCUP = {
         "",
         "Wei Wang"
       ],
-      "jA": "TBD",
+      "jA": "Green",
       "jB": "TBD"
     },
     {
@@ -2323,8 +2323,8 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "P",
-      "teamA": "tbd-a3",
-      "teamB": "tbd-b3",
+      "teamA": "ch-orange",
+      "teamB": "army-m",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2333,8 +2333,8 @@ window.CALCUP = {
         "",
         "Wei Wang"
       ],
-      "jA": "TBD",
-      "jB": "TBD"
+      "jA": "White",
+      "jB": "Black"
     },
     {
       "no": 21,
@@ -2343,8 +2343,8 @@ window.CALCUP = {
       "court": 1,
       "division": "W",
       "group": "P",
-      "teamA": "tbd-w3",
-      "teamB": "tbd-w4",
+      "teamA": "socal-w",
+      "teamB": "sd-w",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2354,7 +2354,7 @@ window.CALCUP = {
         "Wei Wang"
       ],
       "jA": "TBD",
-      "jB": "TBD"
+      "jB": "Blue"
     },
     {
       "no": 22,
@@ -2363,15 +2363,15 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "P",
-      "teamA": "tbd-a2",
-      "teamB": "tbd-b2",
+      "teamA": "lathc",
+      "teamB": "ch-blue",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
       "refs": "Mathilde Cournil / Loriane Lamour",
       "table": [],
-      "jA": "TBD",
-      "jB": "TBD"
+      "jA": "Blue",
+      "jB": "White"
     },
     {
       "no": 23,
@@ -2380,8 +2380,8 @@ window.CALCUP = {
       "court": 1,
       "division": "W",
       "group": "P",
-      "teamA": "tbd-w1",
-      "teamB": "tbd-w2",
+      "teamA": "ch-w",
+      "teamB": "army-w",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2390,8 +2390,8 @@ window.CALCUP = {
         "",
         "Wei Wang"
       ],
-      "jA": "TBD",
-      "jB": "TBD"
+      "jA": "White",
+      "jB": "Black"
     },
     {
       "no": 24,
@@ -2400,8 +2400,8 @@ window.CALCUP = {
       "court": 1,
       "division": "M",
       "group": "P",
-      "teamA": "tbd-a1",
-      "teamB": "tbd-b1",
+      "teamA": "denver",
+      "teamB": "sd-m",
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
@@ -2410,8 +2410,8 @@ window.CALCUP = {
         "",
         "Wei Wang"
       ],
-      "jA": "TBD",
-      "jB": "TBD"
+      "jA": "Black",
+      "jB": "Blue"
     }
   ],
   "standings": {
@@ -2501,24 +2501,14 @@ window.CALCUP = {
     ],
     "W": [
       {
-        "id": "sd-w",
-        "name": "San Diego W",
-        "group": "W",
-        "pts": 0,
-        "gf": 0,
-        "ga": 0,
-        "gd": 0,
-        "rank": 1
-      },
-      {
         "id": "ch-w",
         "name": "Calheat W",
         "group": "W",
-        "pts": 0,
-        "gf": 0,
-        "ga": 0,
-        "gd": 0,
-        "rank": 2
+        "pts": 2,
+        "gf": 4,
+        "ga": 3,
+        "gd": 1,
+        "rank": 1
       },
       {
         "id": "army-w",
@@ -2528,7 +2518,7 @@ window.CALCUP = {
         "gf": 0,
         "ga": 0,
         "gd": 0,
-        "rank": 3
+        "rank": 2
       },
       {
         "id": "socal-w",
@@ -2538,13 +2528,54 @@ window.CALCUP = {
         "gf": 0,
         "ga": 0,
         "gd": 0,
+        "rank": 3
+      },
+      {
+        "id": "sd-w",
+        "name": "San Diego W",
+        "group": "W",
+        "pts": 0,
+        "gf": 3,
+        "ga": 4,
+        "gd": -1,
         "rank": 4
       }
     ]
   },
   "scorers": {
     "M": [],
-    "W": []
+    "W": [
+      {
+        "player": "No. 7",
+        "team": "ch-w",
+        "goals": 2
+      },
+      {
+        "player": "Kate Marsul",
+        "team": "sd-w",
+        "goals": 1
+      },
+      {
+        "player": "No. 11",
+        "team": "ch-w",
+        "goals": 1
+      },
+      {
+        "player": "No. 5",
+        "team": "sd-w",
+        "goals": 1
+      },
+      {
+        "player": "No. 8",
+        "team": "sd-w",
+        "goals": 1
+      },
+      {
+        "player": "No. 9",
+        "team": "ch-w",
+        "goals": 1
+      }
+    ]
   },
   "registration": {
     "M": [
@@ -2742,6 +2773,21 @@ window.CALCUP = {
   ],
   "keepers": {
     "M": [],
-    "W": []
+    "W": [
+      {
+        "player": "No. 1",
+        "team": "ch-w",
+        "saves": 2,
+        "faced": 5,
+        "pct": 40
+      },
+      {
+        "player": "Marilia Cantagessi",
+        "team": "sd-w",
+        "saves": 1,
+        "faced": 5,
+        "pct": 20
+      }
+    ]
   }
 };
