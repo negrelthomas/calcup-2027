@@ -19,7 +19,7 @@
   var WIN = M.winPoints != null ? M.winPoints : 2, DRAW = M.drawPoints != null ? M.drawPoints : 1, LOSS = M.lossPoints != null ? M.lossPoints : 0;
   var DAYS = ["Thu", "Fri", "Sat", "Sun"];
   var DAY_DATE = { Thu:"2027-01-28", Fri:"2027-01-29", Sat:"2027-01-30", Sun:"2027-01-31" };
-  var JCOL = { White:"#FFFFFF", Blue:"#2E6FD6", Black:"#1F1F1F", Green:"#1E8449", Gold:"#C9A227", Red:"#C0392B", Yellow:"#E4B90B", Navy:"#1F3A93", Orange:"#F47920" };
+  var JCOL = { White:"#FFFFFF", Blue:"#2E6FD6", Black:"#1F1F1F", Green:"#1E8449", Gold:"#C9A227", Red:"#C0392B", Yellow:"#E4B90B", Navy:"#1F3A93", Orange:"#F47920", "Light Blue":"#7FB3E8", Maroon:"#7B1E2B", Purple:"#6C3483", Grey:"#8A949E", Pink:"#E58FB5" };
 
   /* Single source of truth for both the top nav and the home "Explore" grid — they can't drift. */
   /* primary:true → top nav. All items → home "Explore" directory. Watch live is a header CTA, not a nav item. */

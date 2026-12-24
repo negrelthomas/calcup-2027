@@ -19,12 +19,12 @@ const adm = { "x-admin-token": "adm" }, syn = { "x-sync-token": "sync" };
 const teams = [
   { id: "sd-m", name: "San Diego M", short: "San Diego M", div: "M", contacts: ["sdthc.contact@gmail.com"] },
   { id: "sd-w", name: "San Diego W", short: "San Diego W", div: "W", contacts: ["sdthc.contact@gmail.com"] },
-  { id: "seattle", name: "Seattle HC", short: "Seattle", div: "M", contacts: ["tavramov@gmail.com", "fschwock@gmail.com"] },
+  { id: "seattle", name: "Seattle HC", short: "Seattle", div: "M", contacts: ["tavramov@gmail.com", "fschwock@gmail.com"], jersey: { home: "green", away: "White" } },
   { id: "ch-blue", name: "SF Calheat U21", short: "Calheat U21", div: "M", contacts: [] },
 ];
 const roster = (n = 14, o = {}) => ({
   players: Array.from({ length: n }, (_, i) => ({ n: String(i + 1), first: "First" + (i + 1), last: "Last" + (i + 1), pos: i === 0 ? "GK" : "LB" })),
-  officials: [{ role: "A", first: "Head", last: "Coach", email: "coach@team.org", phone: "555 1234" }, { role: "B", first: "Assist", last: "Ant", email: "", phone: "" }], ...o });
+  officials: [{ role: "A", first: "Head", last: "Coach", email: "coach@team.org", phone: "555 1234" }, { role: "B", first: "Assist", last: "Ant", email: "", phone: "" }], colors: { home: "Navy", away: "White" }, ...o });
 async function signIn(email) {
   NOW += 60 * 1000; const n = mails.length;
   const c = await call("code", { body: { email } }); if (!c.j.ok) return { c };
@@ -50,6 +50,11 @@ r0 = roster(10); r0.officials[0].email = "not-an-email"; v = M.validateRoster(r0
 r0 = roster(10); r0.players.push({ n: "", first: "", last: "", pos: "" }); v = M.validateRoster(r0); t("blank lines ignored", v.ok && v.players.length === 10, v.problems);
 r0 = roster(8); r0.players[1].first = "<b>Zoë</b>"; v = M.validateRoster(r0); t("names cleaned, accents kept", v.ok && v.players.find((p) => p.n === 2).first === "b Zoë /b", v.players);
 v = M.validateRoster(roster(9)); t("players sorted by number, numbers as integers", v.players.every((p, i) => p.n === i + 1));
+r0 = roster(10, { colors: { home: "", away: "White" } }); v = M.validateRoster(r0); t("main jersey color required", !v.ok && v.problems.some((p) => /Main jersey color/.test(p)), v.problems);
+r0 = roster(10, { colors: undefined }); delete r0.colors; v = M.validateRoster(r0); t("both jersey colors required", !v.ok && v.problems.some((p) => /Second jersey color/.test(p)), v.problems);
+r0 = roster(10, { colors: { home: "Red", away: "red" } }); v = M.validateRoster(r0); t("two different jersey colors required", !v.ok && v.problems.some((p) => /must be different/.test(p)), v.problems);
+r0 = roster(10, { colors: { home: "Fuchsia", away: "White" } }); v = M.validateRoster(r0); t("unknown jersey color refused", !v.ok, v.problems);
+r0 = roster(10, { colors: { home: " light blue ", away: "BLACK" } }); v = M.validateRoster(r0); t("jersey colors normalized to the workbook names", v.ok && v.colors.home === "Light Blue" && v.colors.away === "Black", v.colors);
 t("parseEmails handles names and brackets", JSON.stringify(M.parseEmails("tavramov@gmail.com, Felix Schwock<fschwock@gmail.com>; x")) === '["tavramov@gmail.com","fschwock@gmail.com"]', M.parseEmails("tavramov@gmail.com, Felix Schwock<fschwock@gmail.com>; x"));
 
 // ---------- sync ----------
@@ -70,6 +75,7 @@ const sentFS = mails[mails.length - 1]; const codeFS = sentFS.subject.match(/(\d
 for (let i = 0; i < 5; i++) await call("verify", { body: { email: "fschwock@gmail.com", code: "000000" } });
 r = await call("verify", { body: { email: "fschwock@gmail.com", code: codeFS } }); t("sign in: locked after 5 wrong codes", r.s === 429, r);
 si = await signIn("tavramov@gmail.com"); const tokSEA = si.token;
+r = await call("me", { token: tokSEA }); t("me: jersey colors on file from the workbook, normalized", r.j.teams[0].jersey && r.j.teams[0].jersey.home === "Green" && r.j.teams[0].jersey.away === "White" && r.j.colors.length === 14, r.j.teams[0]);
 r = await call("verify", { body: { email: "tavramov@gmail.com", code: "123456" } }); t("sign in: code single use", r.s === 400, r);
 
 // ---------- save before the deadline ----------
@@ -85,6 +91,7 @@ r = await call("me", { token: si.token }); t("me: head coach sees only their tea
 
 // ---------- export and workbook confirmation ----------
 r = await call("export", { headers: { "x-sync-token": "no" } }); t("export: token needed", r.s === 401, r);
+r = await call("export", { headers: syn }); t("export: jersey colors exported with the roster", r.j.rosters["sd-m"] && r.j.rosters["sd-m"].colors && r.j.rosters["sd-m"].colors.home === "Navy" && r.j.rosters["sd-m"].colors.away === "White", r.j.rosters["sd-m"]);
 r = await call("export", { headers: syn }); t("export: accepted rosters only", Object.keys(r.j.rosters).join() === "sd-m" && r.j.rosters["sd-m"].version === 2 && r.j.rosters["sd-m"].written === 0, r);
 r = await call("written", { body: { versions: { "sd-m": 1 } }, headers: syn }); t("written: stale version ignored", r.j.updated === 0, r);
 r = await call("written", { body: { versions: { "sd-m": 2 } }, headers: syn }); t("written: current version recorded", r.j.updated === 1, r);

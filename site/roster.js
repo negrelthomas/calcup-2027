@@ -12,6 +12,12 @@
   var POS = [["GK", "Goalkeeper"], ["LW", "Left wing"], ["LB", "Left back"], ["CB", "Center back"], ["RB", "Right back"], ["RW", "Right wing"], ["PV", "Pivot"]];
   var OFF = [["A", "Head coach"], ["B", "Official B"], ["C", "Official C"], ["D", "Official D"]];
   var DEFAULT_DEADLINE = "2027-01-24T18:00:00-08:00";
+  // Same names as Team Styles in the master workbook (and roster.mjs JERSEY_COLORS); hex only for the swatch.
+  var COLORS = [["White", "#FFFFFF"], ["Black", "#1F1F1F"], ["Navy", "#1F3A93"], ["Blue", "#2E6FD6"], ["Light Blue", "#7FB3E8"], ["Red", "#C0392B"], ["Maroon", "#7B1E2B"],
+    ["Green", "#1E8449"], ["Gold", "#C9A227"], ["Yellow", "#E4B90B"], ["Orange", "#F47920"], ["Purple", "#6C3483"], ["Grey", "#8A949E"], ["Pink", "#E58FB5"]];
+  function colorHex(n) { var c = COLORS.filter(function (x) { return x[0] === n; })[0]; return c ? c[1] : "transparent"; }
+  // Colors on file in the workbook (Team Styles), used to prefill until the team submits its own.
+  function fileColors(j) { var ok = function (x) { return COLORS.some(function (c) { return c[0] === x; }) ? x : ""; }; return j ? { home: ok(j.home), away: ok(j.away) } : { home: "", away: "" }; }
 
   /* ---------- helpers ---------- */
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -48,8 +54,14 @@
 
   /* ---------- roster editor (shared by both pages) ---------- */
   // Renders 16 player lines and 4 official lines into `el`, filled from `v` ({players, officials}).
-  function editorHTML(v, lateNote) {
+  function editorHTML(v, lateNote, cols) {
     v = v || { players: [], officials: [] };
+    cols = v.colors || cols || { home: "", away: "" };
+    function colSel(k, label) {
+      return '<label class="rs-crow"><span class="rs-clab">' + label + '</span><i class="rs-sw" data-sw="' + k + '" style="background:' + colorHex(cols[k]) + '"></i>' +
+        '<select class="rs-col" data-k="' + k + '" aria-label="' + label + '"><option value="">Choose a color</option>' +
+        COLORS.map(function (c) { return '<option' + (cols[k] === c[0] ? " selected" : "") + '>' + c[0] + '</option>'; }).join("") + '</select></label>';
+    }
     var rows = "";
     for (var i = 0; i < MAXP; i++) {
       var p = v.players[i] || {};
@@ -71,6 +83,8 @@
         '<span class="rs-orole">' + o[1] + '</span></div>';
     }).join("");
     return '<div class="rs-ed">' +
+      '<div class="rs-edhead"><h3><i class="ti ti-droplet"></i> Jersey colors</h3><span class="muted rs-small">Two different shirt colors for the court players. When both teams have the same main color, the second team listed for the game wears its second color.</span></div>' +
+      '<div class="rs-clist">' + colSel("home", "Main jersey") + colSel("away", "Second jersey") + '</div>' +
       '<div class="rs-edhead"><h3><i class="ti ti-users"></i> Players <span class="rs-count" id="rs-count"></span></h3><span class="muted rs-small">Up to ' + MAXP + ' players, the same lines as the game sheet. Every player needs a jersey number and a position.</span></div>' +
       '<div class="rs-plist">' + rows + '</div>' +
       '<div class="rs-edhead"><h3><i class="ti ti-clipboard-list"></i> Team officials</h3><span class="muted rs-small">Official A is the head coach. Their email is used to sign in for the MVP and MVG vote.</span></div>' +
@@ -88,7 +102,8 @@
       var o = { role: r.getAttribute("data-role"), first: r.querySelector(".rs-first").value.trim(), last: r.querySelector(".rs-last").value.trim(), email: r.querySelector(".rs-email").value.trim(), phone: r.querySelector(".rs-phone").value.trim() };
       if (o.first || o.last || o.email || o.phone) officials.push(o);
     });
-    return { players: players, officials: officials };
+    var colors = {}; Array.prototype.forEach.call(el.querySelectorAll(".rs-col"), function (x) { colors[x.getAttribute("data-k")] = x.value; });
+    return { players: players, officials: officials, colors: colors };
   }
   // Marks empty or wrong fields so the coach sees what is left before submitting.
   function checkEditor(el) {
@@ -107,6 +122,11 @@
     });
     var a = el.querySelector('.rs-orow[data-role="A"]');
     if (a) ["rs-first", "rs-last", "rs-email"].forEach(function (c) { var x = a.querySelector("." + c); x.classList.toggle("rs-bad", !x.value.trim() || (c === "rs-email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.value.trim()))); });
+    var ch = el.querySelector('.rs-col[data-k="home"]'), ca = el.querySelector('.rs-col[data-k="away"]');
+    if (ch && ca) {
+      ch.classList.toggle("rs-bad", !ch.value); ca.classList.toggle("rs-bad", !ca.value || ca.value === ch.value);
+      Array.prototype.forEach.call(el.querySelectorAll(".rs-sw"), function (w) { var s = el.querySelector('.rs-col[data-k="' + w.getAttribute("data-sw") + '"]'); w.style.background = colorHex(s && s.value); });
+    }
     var c = document.getElementById("rs-count");
     if (c) { c.textContent = filled + " / " + MAXP; c.className = "rs-count" + (filled >= MINP && filled <= MAXP && gk ? " ok" : ""); }
     return el.querySelectorAll(".rs-bad").length === 0 && filled >= MINP && gk;
@@ -138,7 +158,7 @@
   }
   function rosterTable(v) {
     if (!v) return '<p class="muted">No roster yet.</p>';
-    return '<table class="rs-tbl"><thead><tr><th>#</th><th>Name</th><th>Pos.</th></tr></thead><tbody>' +
+    return (v.colors ? '<p class="rs-small">Jerseys: <i class="rs-sw" style="background:' + colorHex(v.colors.home) + '"></i> ' + esc(v.colors.home) + ' &middot; <i class="rs-sw" style="background:' + colorHex(v.colors.away) + '"></i> ' + esc(v.colors.away) + '</p>' : '') + '<table class="rs-tbl"><thead><tr><th>#</th><th>Name</th><th>Pos.</th></tr></thead><tbody>' +
       v.players.map(function (p) { return '<tr><td>' + esc(p.n) + '</td><td>' + esc(p.first + " " + p.last) + '</td><td>' + esc(p.pos) + '</td></tr>'; }).join("") +
       v.officials.map(function (o) { return '<tr class="rs-off"><td>' + esc(o.role) + '</td><td>' + esc(o.first + " " + o.last) + (o.email ? ' <span class="muted">' + esc(o.email) + '</span>' : '') + '</td><td>Off.</td></tr>'; }).join("") +
       '</tbody></table>';
@@ -153,6 +173,8 @@
     var ok = function (o) { return o.role + "|" + o.first + "|" + o.last + "|" + o.email; };
     var oa = {}; ((a && a.officials) || []).forEach(function (o) { oa[ok(o)] = 1; });
     b.officials.forEach(function (o) { if (!oa[ok(o)]) out.push('<li class="add">+ Official ' + esc(o.role) + ": " + esc(o.first + " " + o.last) + (o.email ? ", " + esc(o.email) : "") + "</li>"); });
+    var ca = (a && a.colors) || {}, cb = b.colors || {};
+    if (cb.home && (ca.home !== cb.home || ca.away !== cb.away)) out.push('<li class="add">Jerseys: ' + esc(cb.home) + ' / ' + esc(cb.away) + (ca.home ? ' (was ' + esc(ca.home) + ' / ' + esc(ca.away) + ')' : '') + '</li>');
     return out.length ? '<ul class="rs-diff">' + out.join("") + '</ul>' : '<p class="muted">No difference with the accepted roster.</p>';
   }
 
@@ -242,7 +264,7 @@
       '<p class="vt-cd" data-countdown="' + esc(deadline) + '">' + esc(countdown(deadline)) + '</p></div>' +
       '<div class="card vt-card"><h3><i class="ti ti-list-check"></i> What a roster needs</h3><ul class="vt-list">' +
       '<li>Up to <b>16 players</b>, the lines of the game sheet.</li><li><b>Jersey number</b>, first and last name and position for every player, with at least one goalkeeper.</li>' +
-      '<li><b>Head coach</b> (Official A) with an email, and up to three more officials.</li></ul></div>' +
+      '<li><b>Head coach</b> (Official A) with an email, and up to three more officials.</li><li><b>Two jersey colors</b>, main and second.</li></ul></div>' +
       '<div class="card vt-card"><h3><i class="ti ti-route"></i> How it works</h3><ol class="vt-steps">' +
       '<li><b>Sign in</b> with the email your team gave the organizers.</li><li><b>Upload your list</b> to fill the form, or type it.</li>' +
       '<li><b>Check and submit.</b> You get a copy by email.</li></ol></div></div>';
@@ -309,7 +331,7 @@
         '<div class="vt-banner"><i class="ti ti-clock"></i> Rosters due ' + esc(fmtWhen(me.deadline)) + '<span class="vt-cd" data-countdown="' + esc(me.deadline) + '">' + esc(countdown(me.deadline)) + '</span></div>') +
       tabs + '<h2 class="rs-team">' + esc(t.name) + '</h2>' + statusHTML(t, me.closed) +
       (me.aiOn ? prefillHTML() : "") +
-      '<form id="rs-form" class="card vt-card" novalidate>' + editorHTML(base) +
+      '<form id="rs-form" class="card vt-card" novalidate>' + editorHTML(base, null, fileColors(t.jersey)) +
       '<div class="rs-actions"><button type="submit" class="btn btn-ok" id="rs-save">' + submitLabel + '</button>' +
       '<button type="button" class="btn btn-red" id="rs-discard"><i class="ti ti-arrow-back-up"></i> Discard changes</button></div>' +
       '<div class="vt-msg" id="rs-savemsg"></div></form>';
@@ -371,7 +393,7 @@
         list.map(function (t) {
           var p = PILL[t.status]; var last = t.pending || t.live;
           return '<button type="button" class="rs-arow' + (A.open === t.id ? " on" : "") + '" data-team="' + esc(t.id) + '"><span><b>' + esc(t.name) + '</b> <span class="muted">' + (t.div === "W" ? "Women" : "Men") + '</span></span>' +
-            '<span><span class="pill ' + p[0] + '">' + p[1] + '</span></span><span>' + (t.live ? t.live.players.length : "&mdash;") + '</span>' +
+            '<span><span class="pill ' + p[0] + '">' + p[1] + '</span></span><span>' + (t.live ? t.live.players.length : "&mdash;") + (t.live && t.live.colors ? ' <i class="rs-sw" title="Main ' + esc(t.live.colors.home) + '" style="background:' + colorHex(t.live.colors.home) + '"></i><i class="rs-sw" title="Second ' + esc(t.live.colors.away) + '" style="background:' + colorHex(t.live.colors.away) + '"></i>' : "") + '</span>' +
             '<span class="muted">' + (last ? esc(fmtWhen(last.at, true)) + '<br>' + esc(last.by) : "&mdash;") + '</span><span>' + wbState(t) + '</span></button>' + (A.open === t.id ? '<div class="rs-apanel" id="rs-panel"></div>' : "");
         }).join("") + '</div>' : '<p class="muted">No teams yet. They arrive with the next run of the daily workbook sync.</p>');
     Array.prototype.forEach.call(root.querySelectorAll(".rs-chip"), function (b) { b.addEventListener("click", function () { A.filter = b.getAttribute("data-f"); renderAdmin(); }); });
@@ -393,7 +415,7 @@
       '<details class="rs-sec"><summary>Who can sign in for this team</summary><p class="rs-small">From Teams Master: ' + (t.contacts.length ? esc(t.contacts.join(", ")) : '<b>none</b>') +
       (t.live ? '<br>Officials on the roster: ' + esc(t.live.officials.filter(function (o) { return o.email; }).map(function (o) { return o.email; }).join(", ") || "none") : "") + '</p>' +
       '<label class="rs-small" for="rs-extra">Added by the organizers (comma separated)</label><div class="vt-row"><input id="rs-extra" value="' + esc((t.extra || []).join(", ")) + '"><button type="button" class="btn btn-ok" id="rs-savex">Save</button></div><p class="vt-msg" id="rs-xmsg"></p></details>' +
-      '<details class="rs-sec"><summary>Edit the roster (accepted at once, any time)</summary><form id="rs-aform" novalidate>' + editorHTML(t.live) +
+      '<details class="rs-sec"><summary>Edit the roster (accepted at once, any time)</summary><form id="rs-aform" novalidate>' + editorHTML(t.live, null, fileColors(t.jersey)) +
       '<div class="rs-actions"><button type="submit" class="btn btn-ok" id="rs-asave"><i class="ti ti-device-floppy"></i> Save roster</button><button type="button" class="btn btn-red" id="rs-acancel"><i class="ti ti-arrow-back-up"></i> Discard changes</button></div><div class="vt-msg" id="rs-amsg"></div></form></details>' +
       (hist ? '<details class="rs-sec"><summary>History</summary><ul class="rs-hist">' + hist + '</ul></details>' : '') +
       (/test/i.test(t.name + t.id) ? '<details class="rs-sec"><summary>Delete this test roster</summary><div class="vt-row"><input id="rs-delc" placeholder="Type DELETE"><button type="button" class="btn btn-red" id="rs-del">Delete</button></div></details>' : '');

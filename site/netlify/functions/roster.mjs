@@ -14,7 +14,7 @@
 //   POST op=verify    {email,code}  returns a session token
 //   GET  op=me        Bearer        teams this email manages, with live and pending rosters
 //   POST op=prefill   Bearer        {team, kind:"image"|"pdf"|"text", mediaType, data|text} AI reads a list
-//   PUT  op=save      Bearer        {team, players[], officials[]} submit a roster
+//   PUT  op=save      Bearer        {team, players[], officials[], colors:{home,away}} submit a roster and the two jersey colors
 //   POST op=withdraw  Bearer        {team} withdraws a change waiting for approval
 //   POST op=logout    Bearer
 //   GET  op=admin     x-admin-token every team, status, contacts, rosters
@@ -38,6 +38,9 @@ import { sha, normEmail, json, err, safeEq, sendEmail } from "../voting-core.mjs
 export const MAX_PLAYERS = 16, MIN_PLAYERS = 7;
 export const POSITIONS = ["GK", "LW", "LB", "CB", "RB", "RW", "PV"];
 export const OFFICIAL_ROLES = ["A", "B", "C", "D"];
+// Jersey colors, the same names as Team Styles (Teams Master) so the Games Schedule clash rule matches them exactly.
+export const JERSEY_COLORS = ["White", "Black", "Navy", "Blue", "Light Blue", "Red", "Maroon", "Green", "Gold", "Yellow", "Orange", "Purple", "Grey", "Pink"];
+export const pickColor = (x) => JERSEY_COLORS.find((k) => k.toLowerCase() === String(x == null ? "" : x).trim().toLowerCase()) || "";
 const DEFAULT_DEADLINE = "2027-01-24T18:00:00-08:00";
 const CODE_TTL = 10 * 60 * 1000, SESSION_TTL = 45 * 24 * 3600 * 1000;
 const store = () => getStore({ name: "calcup-rosters", consistency: "strong" });
@@ -78,8 +81,13 @@ export function validateRoster(body) {
       officials.push(rec);
     }
   });
+  const c = (body && body.colors) || {};
+  const colors = { home: pickColor(c.home), away: pickColor(c.away) };
+  if (!colors.home) problems.push("Main jersey color needed.");
+  if (!colors.away) problems.push("Second jersey color needed.");
+  if (colors.home && colors.home === colors.away) problems.push("The two jersey colors must be different, so a team can change when colors clash.");
   players.sort((a, b) => a.n - b.n);
-  return { ok: !problems.length, problems, players, officials };
+  return { ok: !problems.length, problems, players, officials, colors };
 }
 
 // ---------- team list and who can sign in ----------
@@ -120,7 +128,7 @@ async function session(req, st) {
 const pub = (r) => ({ live: r.live, pending: r.pending, history: (r.history || []).slice(-12) });
 const fmtPT = (t) => new Date(t).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
 function rosterText(v) {
-  return v.players.map((p) => "#" + p.n + " " + p.first + " " + p.last + " (" + p.pos + ")").join("\n") + "\n" +
+  return (v.colors ? "Jerseys: main " + v.colors.home + ", second " + v.colors.away + "\n" : "") + v.players.map((p) => "#" + p.n + " " + p.first + " " + p.last + " (" + p.pos + ")").join("\n") + "\n" +
     v.officials.map((o) => "Official " + o.role + ": " + o.first + " " + o.last + (o.email ? ", " + o.email : "")).join("\n");
 }
 
@@ -205,14 +213,15 @@ export default async (req) => {
       if (!isSync()) return err(401, "unauthorized");
       if (!body || !Array.isArray(body.teams)) return err(400, "bad_payload");
       const teams = body.teams.filter((t) => t && t.id && t.name).map((t) => ({ id: String(t.id), name: clean(t.name, 60), short: clean(t.short || t.name, 60), div: t.div === "W" ? "W" : "M",
-        contactName: clean(t.contactName, 120), contacts: Array.isArray(t.contacts) ? t.contacts.map(normEmail).filter((e) => EMAIL_RE.test(e)) : parseEmails(t.contacts) }));
+        contactName: clean(t.contactName, 120), contacts: Array.isArray(t.contacts) ? t.contacts.map(normEmail).filter((e) => EMAIL_RE.test(e)) : parseEmails(t.contacts),
+        jersey: t.jersey ? { home: pickColor(t.jersey.home), away: pickColor(t.jersey.away) } : null }));
       await st.setJSON("teams", { teams, syncedAt: now() });
       return json({ ok: true, teams: teams.length });
     }
     if (op === "export") {
       if (!isSync()) return err(401, "unauthorized");
       const T = await teamsOf(st); const out = {};
-      for (const t of T.teams) { if (t.test) continue; const r = await recOf(st, t.id); if (r.live) out[t.id] = { name: t.name, short: t.short, version: r.live.version, written: r.written || 0, players: r.live.players, officials: r.live.officials, at: r.live.at }; }
+      for (const t of T.teams) { if (t.test) continue; const r = await recOf(st, t.id); if (r.live) out[t.id] = { name: t.name, short: t.short, version: r.live.version, written: r.written || 0, players: r.live.players, officials: r.live.officials, colors: r.live.colors || null, at: r.live.at }; }
       return json({ ok: true, rosters: out });
     }
     if (op === "written") {
@@ -291,7 +300,7 @@ export default async (req) => {
         const v = validateRoster(body);
         if (!v.ok) return json({ error: "invalid", message: v.problems[0], problems: v.problems }, 400);
         const ver = ((r.live && r.live.version) || 0) + 1;
-        r.live = { version: ver, players: v.players, officials: v.officials, at: now(), by: "organizers", source: "organizer edit" };
+        r.live = { version: ver, players: v.players, officials: v.officials, colors: v.colors, at: now(), by: "organizers", source: "organizer edit" };
         r.pending = null; r.history = (r.history || []).concat({ at: r.live.at, by: "organizers", action: "edited by the organizers", version: ver }).slice(-50);
         await st.setJSON("team/" + id, r);
         return json({ ok: true, ...pub(r) });
@@ -301,7 +310,7 @@ export default async (req) => {
         const approve = body && body.approve === true; const note = clean(body && body.note, 300);
         if (approve) {
           const ver = ((r.live && r.live.version) || 0) + 1;
-          r.live = { version: ver, players: r.pending.players, officials: r.pending.officials, at: now(), by: r.pending.by, source: "approved after the deadline" };
+          r.live = { version: ver, players: r.pending.players, officials: r.pending.officials, colors: r.pending.colors || (r.live && r.live.colors) || null, at: now(), by: r.pending.by, source: "approved after the deadline" };
           r.history = (r.history || []).concat({ at: r.live.at, by: "organizers", action: "late change approved", version: ver, note }).slice(-50);
         } else r.history = (r.history || []).concat({ at: now(), by: "organizers", action: "late change declined", note }).slice(-50);
         r.lastDecision = { approve, note, at: now() };
@@ -320,9 +329,9 @@ export default async (req) => {
 
     if (op === "me") {
       const teams = [];
-      for (const t of mine) { const r = await recOf(st, t.id); teams.push({ id: t.id, name: t.name, short: t.short, div: t.div, ...pub(r), lastDecision: r.lastDecision || null }); }
+      for (const t of mine) { const r = await recOf(st, t.id); teams.push({ id: t.id, name: t.name, short: t.short, div: t.div, jersey: t.jersey || null, ...pub(r), lastDecision: r.lastDecision || null }); }
       return json({ ok: true, email: s.email, deadline: new Date(deadline()).toISOString(), closed: isClosed(), aiOn: !!process.env.ANTHROPIC_API_KEY,
-        limits: { max: MAX_PLAYERS, min: MIN_PLAYERS, positions: POSITIONS }, teams });
+        limits: { max: MAX_PLAYERS, min: MIN_PLAYERS, positions: POSITIONS }, colors: JERSEY_COLORS, teams });
     }
 
     const id = String((body && body.team) || "");
@@ -353,7 +362,7 @@ export default async (req) => {
       const r = await recOf(st, id); const at = now();
       if (!isClosed()) {
         const ver = ((r.live && r.live.version) || 0) + 1;
-        r.live = { version: ver, players: v.players, officials: v.officials, at, by: s.email, source: "submitted by the team" };
+        r.live = { version: ver, players: v.players, officials: v.officials, colors: v.colors, at, by: s.email, source: "submitted by the team" };
         r.pending = null; r.history = (r.history || []).concat({ at, by: s.email, action: ver === 1 ? "submitted" : "updated", version: ver }).slice(-50);
         await st.setJSON("team/" + id, r);
         await sendEmail(s.email, "CalCup 2027 roster saved: " + team.name,
@@ -361,7 +370,7 @@ export default async (req) => {
           rosterText(r.live) + "\n\nCalCup 2027 organizing committee\ncalcup@calheat.com");
         return json({ ok: true, state: "accepted", ...pub(r) });
       }
-      r.pending = { players: v.players, officials: v.officials, at, by: s.email };
+      r.pending = { players: v.players, officials: v.officials, colors: v.colors, at, by: s.email };
       r.history = (r.history || []).concat({ at, by: s.email, action: "late change sent for approval" }).slice(-50);
       await st.setJSON("team/" + id, r);
       const site = process.env.ROSTER_URL_BASE || "https://calcup-2027.netlify.app";

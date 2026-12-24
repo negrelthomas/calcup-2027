@@ -464,16 +464,43 @@ export function mapVoting(sheets, teams){
 // can sign in before any roster exists.
 export function mapRosterTeams(sheets){
   const rows=sheets["Teams Master"]; const {r,idx}=findHeader(rows,["TeamID","Short Name","Division","Group Code"]);
-  const out=[];
+  const out=[]; const styles={}; mapTeamStyles(sheets).forEach(t=>{ styles[t.id]=t.jersey; });
   for(let i=r+1;i<rows.length;i++){ const row=rows[i]||[];
     const short=String(val(row,idx,"Short Name")||"").trim(); const id=idOf(short); if(!id) continue;
     const name=String(val(row,idx,"Team Name")||short).trim();
     const raw=String(val(row,idx,"Contact Email")||"");
     const contacts=raw.split(/[,;\s]+/).map(x=>x.replace(/^.*</,"").replace(/>.*$/,"").trim().toLowerCase()).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
     out.push({ id, name, short, div:String(val(row,idx,"Division")||"").trim().toUpperCase().startsWith("W")?"W":"M",
-      contactName:String(val(row,idx,"Contact Name")||"").trim(), contacts });
+      contactName:String(val(row,idx,"Contact Name")||"").trim(), contacts, jersey:styles[id]||null });
   }
   return out;
+}
+
+// Jersey colors submitted with a site roster -> Team Styles (Teams Master), columns Jersey Home and
+// Jersey Away, which the Games Schedule clash rule reads. Written only for a roster version not yet
+// written to the workbook, and only when the colors differ, so a later hand edit in the workbook stays.
+// live = { teamId: { version, written, colors:{home,away} } }
+export function mergeSiteColors(sheets, live){
+  const res={ writes:[], changed:[], warnings:[] };
+  const rows=sheets["Teams Master"]; if(!rows||!rows.length||!live) return res;
+  let hr=-1, sn2=-1, jh=-1, ja=-1;
+  for(let r=0;r<Math.min(rows.length,8);r++){
+    const row=(rows[r]||[]).map(c=>String(c==null?"":c).trim());
+    const sn=row.indexOf("Short Name"), s2=row.indexOf("Short Name", sn+1);
+    if(sn>=0&&s2>=0&&row.indexOf("Jersey Home")>=0&&row.indexOf("Jersey Away")>=0){ hr=r; sn2=s2; jh=row.indexOf("Jersey Home"); ja=row.indexOf("Jersey Away"); break; }
+  }
+  if(hr<0){ res.warnings.push("Team Styles header not found in Teams Master, jersey colors not written"); return res; }
+  if(ja!==jh+1){ res.warnings.push("Team Styles Jersey Home and Jersey Away are not side by side, jersey colors not written"); return res; }
+  Object.keys(live).forEach(id=>{
+    const L=live[id]; const c=L&&L.colors; if(!c||!c.home||!c.away||L.version===L.written) return;
+    let i=-1; for(let k=hr+1;k<rows.length;k++){ if(idOf((rows[k]||[])[sn2])===id){ i=k; break; } }
+    if(i<0){ res.warnings.push("No Team Styles row for team "+id+": jersey colors kept on the site only"); return; }
+    const row=rows[i]=(rows[i]||[]).slice(); while(row.length<=ja) row.push(null);
+    if(String(row[jh]||"").trim()===c.home&&String(row[ja]||"").trim()===c.away) return;
+    row[jh]=c.home; row[ja]=c.away;
+    res.changed.push(id); res.writes.push({ id, version:L.version, r0:i, r1:i, c0:jh, c1:ja, values:[[c.home,c.away]] });
+  });
+  return res;
 }
 
 // Puts accepted site rosters into the Rosters Master rows held in memory (so data.js, the

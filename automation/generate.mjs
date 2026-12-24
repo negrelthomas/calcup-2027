@@ -63,13 +63,21 @@ async function siteRosters(sheets){
   const res=M.mergeSiteRosters(sheets, live);
   res.warnings.forEach(w=>console.warn("Roster: "+w));
   console.log("Site rosters merged: "+(res.merged.join(", ")||"none"));
-  if(!res.writes.length){ console.log("Rosters Master already up to date."); return; }
-  if(process.argv.indexOf("--local")>=0){ console.log("Local run: "+res.writes.length+" roster(s) would be written to the workbook."); return; }
+  // Jersey colors submitted with the rosters go to Team Styles (Teams Master).
+  const cres=M.mergeSiteColors(sheets, live);
+  cres.warnings.forEach(w=>console.warn("Jersey colors: "+w));
+  if(cres.changed.length) console.log("Jersey colors from the site: "+cres.changed.join(", "));
+  if(!res.writes.length&&!cres.writes.length){ console.log("Rosters Master already up to date."); return; }
+  if(process.argv.indexOf("--local")>=0){ console.log("Local run: "+res.writes.length+" roster(s) and "+cres.writes.length+" jersey color pair(s) would be written to the workbook."); return; }
   try{
     const {writeGraph}=await import("./graph.mjs");
     const done={};
     for(const w of res.writes){
       await writeGraph(w.rects.map(x=>({ sheet:"Rosters Master", r0:w.r0, r1:w.r1, c0:x.c0, c1:x.c1, values:x.values })));
+      done[w.id]=w.version;
+    }
+    for(const w of cres.writes){
+      await writeGraph([{ sheet:"Teams Master", r0:w.r0, r1:w.r1, c0:w.c0, c1:w.c1, values:w.values }]);
       done[w.id]=w.version;
     }
     await call("written",{versions:done});
