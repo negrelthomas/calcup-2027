@@ -122,6 +122,24 @@ async function appScores(sheets){
     }catch(e){ console.warn("APP SCORE WORKBOOK WRITE FAILED (data.js shows the app score, standings wait for the next run): "+e.message); return; }
   }
 }
+// Table duty sheet (Dec 24, 2026): names taken on duty.html go into Games Schedule (Time Keeper, Score
+// Keeper) and data.js, which prefill the game sheet and the schedule page. Never blocks the deploy.
+const DUTY_URL=process.env.DUTY_URL||"https://calcup-2027.netlify.app/.netlify/functions/duty";
+async function tableDuty(sheets){
+  const tok=process.env.VOTE_SYNC_TOKEN, file=process.env.DUTY_FILE, local=process.argv.indexOf("--local")>=0;
+  if(!file&&(local||!tok)){ console.log("Table duty skipped (local run or no VOTE_SYNC_TOKEN)."); return; }
+  const call=async(op,body)=>{ const r=await fetch(DUTY_URL+"?op="+op,{method:body?"POST":"GET",headers:{"Content-Type":"application/json","x-sync-token":tok},body:body?JSON.stringify(body):undefined});
+    const t=await r.text(); if(!r.ok) throw new Error(op+" "+r.status+" "+t.slice(0,200)); return JSON.parse(t); };
+  try{
+    const feed=file?JSON.parse(readFileSync(file,"utf8")):await call("export");
+    const plan=M.planTableDuty(sheets, feed.table, feed.written); plan.apply();
+    if(plan.notes.length) console.warn("Table duty, names typed by hand in Games Schedule and kept there ("+plan.notes.length+"):\n - "+plan.notes.join("\n - "));
+    if(file||local){ console.log("Table duty: "+plan.writes.length+" cell(s) would be written to the workbook."); return; }
+    if(plan.writes.length){ const {writeGraph}=await import("./graph.mjs"); await writeGraph(plan.writes); }
+    if(Object.keys(plan.record).length) await call("written",{written:plan.record});
+    console.log("Table duty: "+plan.writes.length+" cell(s) written to Games Schedule.");
+  }catch(e){ console.warn("Table duty not updated: "+e.message); }
+}
 async function getSheets(names){
   const li=process.argv.indexOf("--local");
   if(li>=0){ const {readLocal}=await import("./readLocal.mjs"); return readLocal(process.argv[li+1],names); }
@@ -146,6 +164,7 @@ async function getSheets(names){
   await siteRosters(sheets);
   // Scores from the scoring app into Games Schedule, then standings read back. Never blocks the deploy.
   await appScores(sheets);
+  await tableDuty(sheets); // after the scores, which read Games Schedule back from the workbook
   const model={
     teams: M.mapTeams(sheets), games: M.mapGames(sheets),
     standings: M.mapStandings(sheets), scorers: M.mapScorers(sheets), referees: M.mapReferees(sheets),

@@ -26,6 +26,15 @@ Other things you can just say:
 | `refs` | referee pair id (`r1`–`r3`) |
 | `table` | table-crew volunteer ids (`v1`–`v4`) |
 
+## Table duty
+
+- `duty.html`: CalHeat players and members sign in with an email code and take a timekeeper or scorekeeper spot. Linked from The Officials page.
+- `duty-admin.html` (organizer token): assign or move people, open a seat, see warnings when someone is on duty while their team plays, print the check in sheet, CSV.
+- Wei Wang holds the scorekeeper seat by default: three games on, one off, restarted every day, both finals covered. The rule is in `netlify/duty-core.mjs` and follows the schedule.
+- The daily GitHub Action copies the names into `data.js` (schedule and game sheets) and into empty Time Keeper and Score Keeper cells of Games Schedule. A name typed by hand in the workbook is kept there and listed in the Action log.
+- Spots can be released on the page until Wednesday, January 27, 6 PM Pacific (Netlify variable `DUTY_LOCK`).
+- Course length and video link: `COURSE_TIME` and `VIDEO_URL` at the top of `duty.js`.
+
 ## Before the event — locking 2027 data
 
 The current data is **2026 as a sample**. Before go-live, replace: `teams` (once the 2027 format/entries lock), `referees`, `volunteers`, and the `games` list (matchups, days, times). Just tell Claude the final schedule and it updates the file.

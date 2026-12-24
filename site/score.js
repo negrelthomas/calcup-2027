@@ -263,7 +263,7 @@
     if (!G) return;
     var c = clk(), el = document.getElementById("clk");
     if (el) { el.textContent = L.fmt(c.now); el.className = "clk" + (!c.running && (c.phase === "h1" || c.phase === "h2") ? " stopped" : "") + (c.running && c.now >= c.halfEnd ? " over" : ""); }
-    if (c.phase === "end") paintCountdown();
+    if (c.phase === "end") { paintCountdown(); paintGsCountdown(); }
     var su = document.getElementById("susp");
     if (su) su.textContent = L.suspensions(G.events, c.now).map(function (s) { return sideName(s.team) + " #" + (s.n == null ? "?" : s.n) + " " + L.fmt(s.left); }).join("   ");
   }
@@ -444,14 +444,22 @@
     paintGameSheet();
   }
   function closeGameSheet() { if ($gs) $gs.style.display = "none"; document.body.style.overflow = ""; if (G) renderGame(); }
+  function gsCdText() {
+    var c = closesAt(); if (!c) return "";
+    var left = c - Date.now();
+    if (left > 0) return "Corrections: tap Back to scoring (" + L.fmt(left / 1000) + " left).";
+    if (S && S.role === "admin") return "Corrections: tap Back to scoring.";
+    return "Corrections are closed; signatures and remarks stay open.";
+  }
+  function paintGsCountdown() { var el = document.getElementById("gscd"); if (el) el.textContent = gsCdText(); }
   function paintGameSheet() {
     if (!$gs || $gs.style.display === "none" || !G) return;
-    var x = sheetModel(), m = x.m, c = closesAt(), left = c ? c - Date.now() : 0;
+    var x = sheetModel(), m = x.m;
     var top = '<div class="gs-bar"><span class="t">Game sheet · Game ' + esc(G.no) + '</span><button class="btn-link" id="gsback">Back to scoring</button></div><div class="stripe"></div>';
     var help = '<div class="notice' + (m.status === "signed" ? ' ok' : m.status === "resign" ? ' bad' : '') + '">' + (m.status === "signed" ? '<b>Signed.</b> The sheet is complete. A correction made now asks for new signatures.' :
       m.status === "resign" ? '<b>The score or a punishment changed after signing.</b> The people marked Sign again check the sheet and sign again.' :
       '<b>Check the sheet with the referees, then each person taps Sign.</b> Both referees and both team officials A are required; the technical officials and the USATH technical delegate sign if present.') +
-      (c ? (left > 0 || (S && S.role === "admin") ? ' Corrections: tap Back to scoring' + (left > 0 ? ' (' + L.fmt(left / 1000) + ' left)' : '') + '.' : ' Corrections are closed; signatures and remarks stay open.') : '') + '</div>';
+      ' <span id="gscd">' + gsCdText() + '</span></div>';
     var acts = '<div class="btns noprint" style="margin:0 0 12px"><button class="btn other" id="gsnote">Add remark</button><button class="btn secondary" id="gsprint">Print</button></div>';
     $gs.innerHTML = top + '<div class="wrap">' + help + acts + window.GameSheetView.html(m, x.ctx, { mode: "sign" }) + '</div>';
     window.GameSheetView.fit($gs);

@@ -7,7 +7,7 @@
      false = full site back on. Nothing else to change. */
   var PREVIEW_MODE = true;
   var QUIZ_LIVE = true; // referee quiz and flashcards open while the rest of the site is in preview (practice board until the first game)
-  var LIVE_PAGES = ["refquiz.html", "handball-referee-flashcards.html", "donors.html", "concession.html", "raffle.html", "physio.html", "registered.html", "toolkit.html", "vote-admin.html", "schedule.html", "roster.html", "roster-admin.html", "refquiz-admin.html", "referees.html", "history.html", "info.html", "privacy.html"];
+  var LIVE_PAGES = ["refquiz.html", "handball-referee-flashcards.html", "donors.html", "concession.html", "raffle.html", "physio.html", "registered.html", "toolkit.html", "vote-admin.html", "schedule.html", "roster.html", "roster-admin.html", "duty.html", "duty-admin.html", "refquiz-admin.html", "referees.html", "history.html", "info.html", "privacy.html"];
   // Live game stats (match center) stay hidden until Thomas opens them: no menu item, header button or links,
   // and live.html shows the preview gate. Set to true and add "live.html" back to LIVE_PAGES to publish.
   var STATS_PUBLIC = false;
@@ -140,7 +140,7 @@
   function refName(id) { var r = refMap[id]; if (r) return r.refs ? r.refs.join(" / ") : r.pair; var s = String(id || "").trim(); return (!s || /assign manually/i.test(s) || /^referee \d+ \(tbd\)\s*\/\s*referee \d+ \(tbd\)$/i.test(s)) ? "TBD" : s; }
   function flagEmoji(c) { return c === "USA" ? "🇺🇸" : c === "FRA" ? "🇫🇷" : c === "CAN" ? "🇨🇦" : "🏳️"; }
   function flagImg(c) { var m = { USA: "flag-us.png", FRA: "flag-fr.png", CAN: "flag-ca.png" }; return m[c] ? '<img class="ref-flag-img" src="assets/' + m[c] + '" alt="' + c + '">' : ""; }
-  function tableNames(ids) { return (ids || []).map(function (i) { return volMap[i] ? volMap[i].name : i; }).join(", ") || "TBD"; }
+  function tableNames(ids) { return (ids || []).map(function (i) { return volMap[i] ? volMap[i].name : i; }).filter(Boolean).join(", ") || "TBD"; }
   function statusPill(s) {
     if (s === "final") return '<span class="pill final">Final</span>';
     if (s === "live") return '<span class="pill live"><i class="ti ti-player-play"></i> Live</span>';

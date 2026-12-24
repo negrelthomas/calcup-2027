@@ -111,6 +111,30 @@ export function planAppScores(sheets, games, written){
   return out;
 }
 
+// Table duty sheet of the site (duty function, op=export) into Games Schedule, cols "Time Keeper" and
+// "Score Keeper". table = { "12": {tk:"Name", sk:"Name"} }, "" for an open seat.
+// written = { "12-tk": "Name" }: names this pipeline already put in the workbook.
+// data.js always follows the site sheet. In the workbook an empty cell takes the name, and a cell that
+// still holds what the pipeline wrote follows later changes. Any other name was typed by hand: it is
+// reported and left alone. Returns { writes, apply(), record, notes }.
+export function planTableDuty(sheets, table, written){
+  const rows=sheets["Games Schedule"]; const {r,idx}=findHeader(rows,["Game #","NameTeam A","NameTeam B","Time Keeper","Score Keeper"]);
+  const out={ writes:[], cells:[], record:{}, notes:[] };
+  for(let i=r+1;i<rows.length;i++){ const row=rows[i]||[]; const no=row[idx["Game #"]];
+    if(no==null||String(no).trim()===""||isNaN(Number(no))) continue;
+    const t=(table||{})[String(Number(no))]; if(!t) continue;
+    [["Time Keeper","tk"],["Score Keeper","sk"]].forEach(([h,s])=>{
+      const c=idx[h], k=Number(no)+"-"+s, name=String(t[s]||"").trim(), cur=String(row[c]==null?"":row[c]).trim(), mine=(written||{})[k]||"";
+      out.cells.push({i,c,name});
+      if(cur===name){ if(name&&mine!==name) out.record[k]=name; return; }
+      if(cur&&cur!==mine){ out.notes.push("Game "+no+" "+h+": workbook has "+cur+", site has "+(name||"nobody yet")+". Workbook kept."); return; }
+      out.writes.push({ sheet:"Games Schedule", r0:i, r1:i, c0:c, c1:c, values:[[name]] }); out.record[k]=name;
+    });
+  }
+  out.apply=()=>out.cells.forEach(x=>{ rows[x.i][x.c]=x.name; });
+  return out;
+}
+
 export function mapGames(sheets){
   const rows=sheets["Games Schedule"]; const {r,idx}=findHeader(rows,["Game #","NameTeam A","NameTeam B","Score Team A"]);
   const out=[];
@@ -128,7 +152,8 @@ export function mapGames(sheets){
       scoreA: played?Number(sA):null, scoreB: played?Number(sB):null,
       status: played?"final":"upcoming",
       refs: String(val(row,idx,"Referees")||"").trim(),
-      table: [val(row,idx,"Time Keeper"), val(row,idx,"Score Keeper")].filter(Boolean).map(String),
+      // always [timekeeper, scorekeeper], "" when a seat is open, so the game sheet fills the right line
+      table: ((t)=>t.some(Boolean)?t:[])([val(row,idx,"Time Keeper"), val(row,idx,"Score Keeper")].map(x=>String(x==null?"":x).trim())),
       jA: String(val(row,idx,"Jersey Color Team A")||"").trim(),
       jB: String(val(row,idx,"Jersey Color Team B")||"").trim()
     });
