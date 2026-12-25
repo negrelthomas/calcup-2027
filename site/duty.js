@@ -3,8 +3,8 @@
 (function () {
   // USATH course: length as given by someone who completed it, for example "About 45 minutes". Empty hides the line.
   var COURSE_TIME = "";
-  // Scoring app video. Empty hides the button.
-  var VIDEO_URL = "assets/video/CalCup_2027_Live_scoring.mp4";
+  // Table tutorial on YouTube (timekeeper and scorekeeper, with chapters). Empty hides the button.
+  var VIDEO_URL = "https://youtu.be/CsHMnPkzSvs";
   var COURSE_URL = "https://usath.learn-usa.etrainu.com/training/index.cfm?event=courses.pricing.main&category=7D0D1D45-048A-4216-B89D-0228BC5F1029";
   var COURSE_INFO = "https://www.usateamhandball.org/rules-officials";
   var API = "/.netlify/functions/duty", TOK = "calcup_duty_token", ADM = "calcup_vote_admin";
@@ -58,7 +58,7 @@
       '<div><h3><i class="ti ti-circle-check"></i> USATH table course</h3><ul><li>USA Team Handball&rsquo;s Timekeeper and Scorekeeper course for indoor handball</li><li>Online, at your own pace' + (COURSE_TIME ? ', <b>' + esc(COURSE_TIME) + '</b>' : '') + '</li><li>Free for active USATH members, with a certificate</li></ul>' +
       '<p class="rs-small">Please invest a little time in it before the tournament: the clock, the suspensions and the score depend on the table.</p><a class="btn btn-pri rs-sm" href="' + esc(COURSE_URL) + '" target="_blank" rel="noopener">Open the course <i class="ti ti-external-link"></i></a> <a class="rs-small" href="' + COURSE_INFO + '" target="_blank" rel="noopener">USATH page for officials</a>' +
       '<p class="rs-small muted">Sign in with your USATH membership (Sport80) account.</p></div>' +
-      '<div><h3><i class="ti ti-bolt"></i> Live scoring app</h3><ul><li>The scorekeeper enters goals, saves, cards and time outs on a phone or tablet</li><li>The website shows the score and game stats as they happen</li></ul>' + (VIDEO_URL ? '<a class="btn btn-pri rs-sm" href="' + esc(VIDEO_URL) + '" target="_blank" rel="noopener"><i class="ti ti-player-play"></i> Watch the video (2 min)</a> ' : '') + '<a class="btn rs-btn2 rs-sm" href="assets/docs/CalCup_2027_Live_scoring_how_to.pdf" target="_blank">One page guide</a></div>' +
+      '<div><h3><i class="ti ti-bolt"></i> Live scoring app</h3><ul><li>The scorekeeper enters goals, saves, cards and time outs on a phone or tablet</li><li>The website shows the score and game stats as they happen</li></ul>' + (VIDEO_URL ? '<a class="btn btn-pri rs-sm" href="' + esc(VIDEO_URL) + '" target="_blank" rel="noopener"><i class="ti ti-player-play"></i> Watch the tutorial (6 min)</a> ' : '') + '<a class="btn rs-btn2 rs-sm" href="assets/docs/CalCup_2027_Live_scoring_how_to.pdf" target="_blank">One page guide</a></div>' +
       '<div><h3><i class="ti ti-clipboard-list"></i> At the table</h3><ul><li><b>Timekeeper:</b> clock, time outs, suspensions</li><li><b>Scorekeeper:</b> goals, cards, scoring app</li><li>Be there 15 minutes before the throw off</li></ul><a class="btn rs-btn2 rs-sm" href="assets/docs/CalCup_2027_At_the_table.pdf" target="_blank">Table duties sheet</a></div></div></details>';
   }
   function seatHTML(g, s) {

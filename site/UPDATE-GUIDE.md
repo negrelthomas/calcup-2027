@@ -49,7 +49,7 @@ Other things you can just say:
 - Backup paper sheets: gamesheet.html, buttons Print Fri, Print Sat, Print Sun, then Print at the top right (Letter, portrait, one page per game).
 - Shots: tap the place on the half court (goal at the top, left and right as the attackers see it), then the shooter. Cards are shown in their full color. Timeout is green like the team's green card, and turns plain once the three are used.
 - Cards and 2 min: the button under the clock lists every player and official with a card or a suspension, for both teams, in one tap. It turns white when the clock is stopped, for the referees. A player with two suspensions is marked, because the third means a red card. The player tiles of the card buttons show the same marks. The app never enters the red card by itself.
-- Video for the table crews: `assets/video/CalCup_2027_Live_scoring.mp4`. Film it again when the app screens change.
+- Tutorial for the table crews: https://youtu.be/CsHMnPkzSvs (unlisted, SF CalHeat Team Handball channel, chapters in its description). Film it again when the app screens change; a new upload gets a new link, so change `VIDEO_URL`. The first video, `assets/video/CalCup_2027_Live_scoring.mp4`, is no longer linked.
 
 ## Before the event — locking 2027 data
 
