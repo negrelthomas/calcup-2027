@@ -41,7 +41,7 @@ Other things you can just say:
 - To open earlier, set the Netlify variable `LIVE_OPEN` (a date, or `now`) and redeploy.
 - The app opens without internet once it has been opened online on that device (line "This device can open the app without internet" at the bottom of the game list). Games can be started, scored and closed offline; everything is sent when the connection returns.
 - At Full time the score goes to Games Schedule and the standings, the goals to Top scorers and the saves to Top goalkeepers. Nothing goes to these lists during a game. A correction after Full time updates them again.
-- Top goalkeepers rank on save % (saves divided by shots on target, empty net goals left out), then on saves. A goalkeeper needs a quarter of the shots on target against the team to be ranked (KEEPER_MIN_SHARE in automation/mapper.mjs).
+- Top goalkeepers rank on save % (saves divided by shots on target, empty net goals left out), then on saves. The list shows save %, saves and shots on target faced. A goalkeeper needs a quarter of the shots on target against the team to be ranked (KEEPER_MIN_SHARE in automation/mapper.mjs).
 - A goal entered with Unknown counts in the score but for no player. The Action log lists these goals under LEADERBOARD.
 - Game kept on paper: type the score in Games Schedule and the goals in the Game 1 to Game 5 columns of Individuals Stats Men or Women. A game already in the app is not counted twice. Goalkeeper figures only come from the app.
 - Clear a game (organizers) also takes the score it wrote out of Games Schedule. A score typed by hand stays.

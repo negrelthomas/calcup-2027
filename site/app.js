@@ -196,9 +196,9 @@
   function keeperHTML(division, limit) {
     var list = ((D.keepers || {})[division] || []).slice(0, limit || 999);
     if (!list.length) return '<div style="color:var(--muted);font-size:14px">No saves recorded yet.</div>';
-    return '<div class="lead keep"><div class="lrow lhead"><span>Goalkeeper</span><span class="kv">Save %</span><span class="kv">Saves</span></div>' + list.map(function (s, i) {
+    return '<div class="lead keep"><div class="lrow lhead"><span>Goalkeeper</span><span class="kv">Save %</span><span class="kv">Saves</span><span class="kv">Shots</span></div>' + list.map(function (s, i) {
       return '<div class="lrow"><span><span class="rk ' + (i === 0 ? "top" : "") + '">' + (i + 1) + "</span> " + s.player + ' · <span class="gt">' + teamLogo(s.team) + teamName(s.team) +
-        '</span></span><span class="kv"><b>' + Number(s.pct).toFixed(1) + '%</b></span><span class="kv">' + s.saves + "</span></div>";
+        '</span></span><span class="kv"><b>' + Number(s.pct).toFixed(1) + '%</b></span><span class="kv">' + s.saves + '</span><span class="kv">' + s.faced + "</span></div>";
     }).join("") + "</div>";
   }
 
