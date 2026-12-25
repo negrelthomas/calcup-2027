@@ -198,9 +198,17 @@
   }
 
   /* Suspensions still running at game time t (2 minutes of playing time each). */
+  /* Team reductions running at game time t. A 2 minute suspension, and a red or blue card (disqualification:
+     the team plays short for 2 minutes, Wei Dec 24), each start one. A red entered with the third 2 minutes
+     of the same player, or a blue entered with the red it follows (within 10 s), adds nothing. */
   function suspensions(events, t) {
-    return active(events).filter(function (e) { return e.type === "pun" && e.k === "2min" && e.t <= t && t < e.t + 120; })
-      .map(function (e) { return { team: e.team, n: e.n, left: e.t + 120 - t }; });
+    var list = active(events).filter(function (e) { return e.type === "pun" && (e.k === "2min" || e.k === "red" || e.k === "blue"); });
+    function near(e, k) { return list.some(function (x) { return x !== e && x.k === k && x.team === e.team && x.n != null && x.n === e.n && Math.abs(x.t - e.t) <= 10; }); }
+    return list.filter(function (e) {
+      if (e.k === "red" && near(e, "2min")) return false;
+      if (e.k === "blue" && (near(e, "red") || near(e, "2min"))) return false;
+      return e.t <= t && t < e.t + 120;
+    }).map(function (e) { return { team: e.team, n: e.n, left: e.t + 120 - t, kind: e.k === "2min" ? "2min" : "red" }; });
   }
 
   function uid() {

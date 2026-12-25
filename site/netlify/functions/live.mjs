@@ -6,7 +6,7 @@
 //   POST op=login  {pin,name}           returns a session token for the scorer app (5 days)
 //   POST op=setup  Bearer      {no, meta, dev, takeover}  opens a game on this device
 //   POST op=push   Bearer      {no, dev, clientNow, events[]}  appends events (safe to resend)
-//   POST op=reset  Bearer admin {no}    deletes the log of one game
+//   POST op=reset  Bearer admin {no}    deletes the log of one game (any scorer for practice slots P1 to P3)
 //   Game sheet (Dec 23, 2026): "sign" and "note" entries carry the signatures and remarks of the game sheet.
 //   Entries other than these are refused for the table crew once 5 minutes have passed since Full time
 //   (returned in "rejected"); organizers can still correct.
@@ -280,7 +280,8 @@ export default async (req) => {
     }
 
     if (op === "reset" && req.method === "POST") {
-      if (me.role !== "admin") return err(403, "admin_only", "Only an organizer can reset a game.");
+      // Practice slots P1 to P3: any signed in scorer can start one over (Wei, Dec 24). Real games: organizers only.
+      if (me.role !== "admin" && !/^P[1-3]$/.test(no)) return err(403, "admin_only", "Only an organizer can reset a game.");
       const line = ((await st.get("summary", { type: "json" })) || {})[no];
       await st.delete(key);
       await update(st, "summary", (cur) => { const v = { ...(cur || {}) }; delete v[no]; return { value: v }; });

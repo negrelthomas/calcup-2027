@@ -57,6 +57,8 @@ a.btn{text-decoration:none}
 .clk.stopped{color:#F2C200}.clk.over{color:#FF8A80}
 .cbtn{width:38px;height:38px;background:var(--tile);color:var(--muted);border:1px solid var(--line);border-radius:3px;font-weight:600;font-size:16px}
 .phase{font-size:11px;color:var(--muted);text-align:center;margin-top:8px;letter-spacing:.06em;text-transform:uppercase}
+.phase .sides{margin-left:6px;padding:3px 8px;background:transparent;border:1px solid var(--line2);border-radius:3px;color:var(--ink);font-family:var(--font);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.act.m7{height:36px;font-weight:700}
 .susp{font-size:11px;font-weight:600;color:#FFB86B;min-height:16px;text-align:center;margin-top:6px;letter-spacing:.04em}
 .susp:not(:empty):before{content:"2'";font-size:10px;font-weight:800;border:1px solid #FFB86B;padding:1px 3px;border-radius:2px;margin-right:6px}
 /* team columns */
@@ -130,6 +132,7 @@ a.btn{text-decoration:none}
 .sheet h2 button{background:none;border:0;font-size:24px;color:var(--muted);padding:0 4px}
 .sheet p{font-size:14px}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.opts.o3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .opt{height:42px;border:1px solid var(--line2);border-radius:3px;background:var(--tile);color:var(--ink);font-family:var(--font);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .opt.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .zones{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}

@@ -305,5 +305,28 @@ t("no Full time, no signing status", L.sheet({ halfLen: 25 }, [], null, Date.now
   t("a ranking game with a score keeps its teams", g[3].teamA === "ch-w" && g[3].status === "final", g);
   t("no code in the published game", !("codeA" in g[3]) && !("codeB" in g[0]), Object.keys(g[0]));
 }
+// ---------- Wei's feedback (Dec 24): red and blue start the team reduction, scorers clear practice slots ----------
+{
+  const pun = (k, team, n, tt) => ({ id: "p-" + k + "-" + team + "-" + n + "-" + tt, type: "pun", k, team, n, t: tt, w: 0 });
+  let s = L.suspensions([pun("red", "A", 7, 600)], 650);
+  t("red card: team plays short for 2 minutes", s.length === 1 && s[0].kind === "red" && s[0].left === 70, s);
+  t("red card: reduction over after 2 minutes", L.suspensions([pun("red", "A", 7, 600)], 720).length === 0);
+  s = L.suspensions([pun("red", "A", 7, 600), pun("blue", "A", 7, 605)], 650);
+  t("blue entered after the red adds nothing", s.length === 1 && s[0].kind === "red", s);
+  s = L.suspensions([pun("2min", "B", 4, 900), pun("2min", "B", 4, 1300), pun("2min", "B", 4, 1700), pun("red", "B", 4, 1700)], 1720);
+  t("red entered with the third 2 minutes adds nothing", s.length === 1 && s[0].kind === "2min", s);
+  s = L.suspensions([pun("blue", "B", "A", 300)], 310);
+  t("blue alone on an official starts the reduction", s.length === 1 && s[0].kind === "red", s);
+  s = L.suspensions([pun("red", "A", null, 100), pun("2min", "A", 9, 100)], 110);
+  t("red for an unknown player still counts next to another player's 2 minutes", s.length === 2, s);
+
+  const k1 = (await call("login", { body: { pin: "123456", name: "Wei" } })).j.token;
+  const go = (op, no, extra) => call(op, { token: k1, body: { no, dev: "dw", takeover: true, clientNow: Date.now(), ...extra } });
+  await go("setup", "P1", { meta: { halfLen: 25 } }); await go("push", "P1", { events: [goal("A", 7, 100)] });
+  let x = await go("reset", "P1"); t("a scorer can start a practice slot over", x.s === 200 && x.j.ok, x);
+  x = await call("game&no=P1"); t("the practice slot is empty after it", !x.j.exists || !(x.j.events || []).length, x.j);
+  x = await go("reset", "3"); t("a scorer still cannot clear a real game", x.s === 403 && x.j.error === "admin_only", x);
+  x = await go("reset", "P4"); t("only slots P1 to P3", x.s === 403, x);
+}
 console.log(pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

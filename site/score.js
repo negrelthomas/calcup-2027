@@ -96,7 +96,8 @@
       '<label>Practice slot</label><select id="ps"><option>P1</option><option>P2</option><option>P3</option></select>' +
       '<div style="margin-top:12px"><button class="btn full' + (lock ? ' pri' : '') + '" id="pgo">Open practice game</button></div></div>';
     $app.innerHTML = topbar() + '<div class="wrap">' + (lock ? prac + real : real + prac) +
-      (S.role === "admin" ? '<div class="card" id="reset-card"><h2>Clear a game</h2><p class="muted">Organizers only. Deletes every entry of one game, for example practice games or tests before the tournament. The match center goes back to not started. This cannot be undone.</p><div id="reset-list"><p class="muted">Loading games with entries...</p></div></div>' : '') +
+      (S.role === "admin" ? '<div class="card" id="reset-card"><h2>Clear a game</h2><p class="muted">Organizers only. Deletes every entry of one game, for example practice games or tests before the tournament. The match center goes back to not started. This cannot be undone.</p><div id="reset-list"><p class="muted">Loading games with entries...</p></div></div>' :
+        '<div class="card" id="reset-card"><h2>Start a practice slot over</h2><p class="muted">Deletes every entry of one practice slot so you can score it again from zero. Practice games never count. This cannot be undone.</p><div id="reset-list"><p class="muted">Loading practice slots...</p></div></div>') +
       '<p class="muted">Signed in as ' + esc(S.name) + (S.role === "admin" ? " (organizer)" : "") + ' · <a href="#" id="out">Sign out</a></p><p class="muted" id="offrdy">Preparing this device to work without internet...</p></div>';
     if (!again) askOpen();
     offlineReady();
@@ -113,15 +114,15 @@
       askSettings({ no: document.getElementById("ps").value, teamA: a, teamB: b, nameA: tname(a), nameB: tname(b), division: (byTeam[a] || {}).division || "M", label: "Practice" }, null);
     };
     document.getElementById("out").onclick = function (e) { e.preventDefault(); ls("live-sess", null); S = null; renderLogin(); };
-    if (S.role === "admin") loadResetList();
+    loadResetList();
   }
 
   /* ---------- organizer: clear a game ---------- */
   function loadResetList() {
     var el = document.getElementById("reset-list"); if (!el) return;
     fetch(API + "?op=all", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
-      var s = j.games || {}, keys = Object.keys(s).sort(function (a, b) { return (/^P/.test(a) - /^P/.test(b)) || (parseInt(a.replace(/\D/g, ""), 10) - parseInt(b.replace(/\D/g, ""), 10)); });
-      if (!keys.length) { el.innerHTML = '<p class="muted">No game has entries.</p>'; return; }
+      var s = j.games || {}, keys = Object.keys(s).filter(function (k) { return S.role === "admin" || /^P[1-3]$/.test(k); }).sort(function (a, b) { return (/^P/.test(a) - /^P/.test(b)) || (parseInt(a.replace(/\D/g, ""), 10) - parseInt(b.replace(/\D/g, ""), 10)); });
+      if (!keys.length) { el.innerHTML = '<p class="muted">' + (S.role === "admin" ? 'No game has entries.' : 'No practice slot has entries.') + '</p>'; return; }
       el.innerHTML = '<div class="glist">' + keys.map(function (k) {
         var x = s[k];
         return '<button data-reset="' + esc(k) + '"><span class="no">' + esc(k) + '</span><span class="tt">' + esc(tname(x.teamA)) + ' v ' + esc(tname(x.teamB)) + '<small>' + x.a + '-' + x.b + ' · ' + ({ pre: "not started", h1: "1st half", ht: "half time", h2: "2nd half", end: "full time" }[x.phase] || "") + '</small></span><span class="tag">Clear</span></button>';
@@ -129,7 +130,7 @@
       Array.prototype.forEach.call(el.querySelectorAll("[data-reset]"), function (b) {
         b.onclick = function () {
           var k = b.getAttribute("data-reset"), x = s[k];
-          openSheet('<h2>Clear game ' + esc(k) + '?<button data-close>&times;</button></h2><p>' + esc(tname(x.teamA)) + ' v ' + esc(tname(x.teamB)) + ', ' + x.a + '-' + x.b + '.</p><p class="muted">Every entry of this game is deleted, a score already sent to the standings is taken out, and the match center shows it as not started. A phone still scoring it stops sending.</p><button class="btn red full" id="ok">Clear game ' + esc(k) + '</button><div class="err" id="er3"></div>');
+          openSheet('<h2>Clear game ' + esc(k) + '?<button data-close>&times;</button></h2><p>' + esc(tname(x.teamA)) + ' v ' + esc(tname(x.teamB)) + ', ' + x.a + '-' + x.b + '.</p><p class="muted">' + (/^P/.test(k) ? 'Every entry of this practice slot is deleted, so it can be scored again from zero. A device still scoring it stops sending.' : 'Every entry of this game is deleted, a score already sent to the standings is taken out, and the match center shows it as not started. A phone still scoring it stops sending.') + '</p><button class="btn red full" id="ok">Clear game ' + esc(k) + '</button><div class="err" id="er3"></div>');
           document.getElementById("ok").onclick = function () {
             api("reset", { no: k }).then(function (r) {
               if (!r.ok) { document.getElementById("er3").textContent = r.message || "Could not clear the game."; return; }
@@ -267,11 +268,12 @@
     if (!G) return;
     var c = clk(), sc = L.score(G.events), ph = c.phase;
     var play = ph === "h1" || ph === "h2";
-    var head = '<div class="board"><div class="tn"><i style="background:' + colorOf("A") + '"></i>' + esc(sideName("A")) + '</div>' +
-      '<div class="sc">' + sc.A + '<em>:</em>' + sc.B + '</div><div class="tn b"><i style="background:' + colorOf("B") + '"></i>' + esc(sideName("B")) + '</div></div>' +
+    var o = sides(), L1 = o[0], R1 = o[1];
+    var head = '<div class="board"><div class="tn"><i style="background:' + colorOf(L1) + '"></i>' + esc(sideName(L1)) + '</div>' +
+      '<div class="sc">' + sc[L1] + '<em>:</em>' + sc[R1] + '</div><div class="tn b"><i style="background:' + colorOf(R1) + '"></i>' + esc(sideName(R1)) + '</div></div>' +
       '<div class="clockrow">' + (play ? '<button class="cbtn" id="cadj">&plusmn;</button>' : '') + '<span class="clk" id="clk">' + L.fmt(c.now) + '</span>' +
       '</div>' +
-      '<div class="phase">Game ' + esc(G.no) + ' · ' + PHASE_TXT[ph] + ' · ' + G.meta.halfLen + ' min halves</div><div class="susp" id="susp"></div>';
+      '<div class="phase">Game ' + esc(G.no) + ' · ' + PHASE_TXT[ph] + ' · ' + G.meta.halfLen + ' min halves' + (ph === "pre" ? '' : ' <button class="sides" id="sides">&#8646; Change sides</button>') + '</div><div class="susp" id="susp"></div>';
     var phaseBtn = { pre: ["Start 1st half", "h1", "pri"], h1: ["Half time", "ht", ""], ht: ["Start 2nd half", "h2", "pri"], h2: ["Full time", "end", ""] }[ph];
     var taken = G.taken ? '<div class="card" style="margin:10px;border-color:#9C3B35"><b>' + (G.closed ? 'Tournament games are closed until ' + esc(openDay()) + '.' : G.cleared ? 'An organizer cleared this game.' : G.held ? 'Another device is scoring this game.' : 'Another device took over this game.') + '</b><p class="muted">Nothing entered here is sent any more. ' + (G.held ? 'If this device should score it, open the game again from the list and take over. ' : '') + 'Tap below to go back to the game list.</p><button class="btn ghost full" id="back2">Game list</button></div>' : '';
     function col(side) {
@@ -281,11 +283,12 @@
       var kl = keeperLabel(side), kset = kl !== "not set";
       return '<div class="col"><div class="colhead" style="border-color:' + colorOf(side) + '"><span class="nm">' + esc(sideName(side)) + '</span><span class="to">TO ' + countTO(side) + '/3</span></div>' +
         '<div class="g3">' + b("p goal", "goal", "Goal", "", dis) + b("p save", "saved", "Saved", "by opp. GK", dis) + b("p miss", "missed", "Missed", "or blocked", dis) + '</div>' +
+        b("s m7", "7m", "7 metre throw", "", dis) +
         '<div class="g3">' + b("s", "turnover", "Turnover", "", dis) + b("s", "2min", "2 min", "", tk) + b(countTO(side) < 3 ? "s to" : "s", "timeout", "Timeout", "", dis) + '</div>' +
         '<div class="g3">' + b("c y", "yellow", "Yellow", "", tk) + b("c r", "red", "Red", "", tk) + b("c b", "blue", "Blue", "", tk) + '</div>' +
         '<button class="act k' + (kset ? '' : ' unset') + '" data-a="gk" data-s="' + side + '"' + tk + '><span class="kl">GK</span><span class="kn">' + (kset ? esc(kl) : 'Not set') + '</span><span class="kc">' + (kset ? 'Change' : 'Set') + '</span><span class="kch">&rsaquo;</span></button></div>';
     }
-    $app.innerHTML = topbar(head) + taken + '<div class="cols">' + col("A") + col("B") + '</div>' +
+    $app.innerHTML = topbar(head) + taken + '<div class="cols">' + col(L1) + col(R1) + '</div>' +
       (phaseBtn && !G.taken ? '<div class="ctl' + (play ? ' two' : '') + '">' + (play ? '<button class="ctlb ' + (c.running ? 'stop' : 'go') + '" id="cpp"><span>' + (c.running ? 'Stop clock' : 'Start clock') + '</span><small>' + (c.running ? 'Referees signal time out' : 'On the referees&rsquo; whistle') + '</small></button>' : '') + '<button class="ctlb ' + (play ? 'ph' : 'start') + '" id="ph"><span>' + phaseBtn[0] + '</span></button></div>' : '') +
       (ph === "pre" || G.taken ? '' : '<button class="refb' + (c.running ? '' : ' now') + '" id="refs"><span>Cards and 2 min</span><small>For the referees: every player with a card or a suspension</small></button>') +
       (ph === "end" ? '<div class="card" style="margin:0 10px 10px" id="ftcard"></div>' : '') +
@@ -297,11 +300,19 @@
     var pp = document.getElementById("cpp"); if (pp) pp.onclick = function () { add({ type: "clock", a: clk().running ? "stop" : "start" }); };
     var rf = document.getElementById("refs"); if (rf) rf.onclick = sanctionSheet;
     var ca = document.getElementById("cadj"); if (ca) ca.onclick = adjustSheet;
+    var sd = document.getElementById("sides"); if (sd) sd.onclick = function () { ls("live-flip-" + G.no, !ls("live-flip-" + G.no)); renderGame(); toast("Sides changed on the screen"); };
     document.getElementById("back").onclick = function () { G = null; renderPick(); };
     var b2 = document.getElementById("back2"); if (b2) b2.onclick = function () { G = null; renderPick(); };
     paintFullTime();
     paintSync(); paintLog(); tick();
   }
+  // Teams on the screen where they play on the court (Wei, Dec 24): they change ends at half time, so the
+  // columns swap by themselves from the 2nd half. Change sides flips them on this device at any time.
+  function sides() {
+    var p = clk().phase, flip = (p === "h2" || p === "end") !== !!ls("live-flip-" + G.no);
+    return flip ? ["B", "A"] : ["A", "B"];
+  }
+  function scoreTxt() { var sc = L.score(G.events), o = sides(); return sc[o[0]] + "-" + sc[o[1]]; } // in the order shown on the screen
   function countTO(side) { return L.active(G.events).filter(function (e) { return e.type === "timeout" && e.team === side; }).length; }
   // Cards and suspensions so far, by jersey number ("" when the number was not seen).
   function sanctions(side) {
@@ -328,7 +339,7 @@
         (keys.map(function (k) {
           var u = m[k], off = /^[A-D]$/.test(k), left = out.filter(function (x) { return x.team === s && k !== "" && String(x.n) === k; })[0];
           var words = [["yellow", "yellow"], ["2min", "x 2 min"], ["red", "red"], ["blue", "blue"]].filter(function (w) { return u[w[0]]; }).map(function (w) { return w[0] === "2min" ? u[w[0]] + " " + w[1] : (u[w[0]] > 1 ? u[w[0]] + " " : "") + w[1]; }).join(", ");
-          return '<div class="rr"><b class="rn">' + (k === "" ? "?" : k) + '</b><span class="rw"><span>' + (k === "" ? "Number not seen" : off ? "Official " + k : esc(ro[k] || "Not on roster")) + '</span><small>' + words + (left ? ' · back in ' + L.fmt(left.left) : '') + '</small>' +
+          return '<div class="rr"><b class="rn">' + (k === "" ? "?" : k) + '</b><span class="rw"><span>' + (k === "" ? "Number not seen" : off ? "Official " + k : esc(ro[k] || "Not on roster")) + '</span><small>' + words + (left ? (left.kind === "red" ? ' · team short for ' : ' · back in ') + L.fmt(left.left) : '') + '</small>' +
             (k !== "" && !off && u["2min"] === 2 && !u.red ? '<small class="w">Next 2 min is the third: red card</small>' : k !== "" && !off && u["2min"] > 2 && !u.red ? '<small class="w">Three suspensions, red card not entered</small>' : '') + '</span><span class="rp">' + pips(u) + '</span></div>';
         }).join("") || '<p class="hint" style="margin:10px 0">No card or suspension.</p>') + '</div>';
     }
@@ -347,7 +358,7 @@
     if (el) { el.textContent = L.fmt(c.now); el.className = "clk" + (!c.running && (c.phase === "h1" || c.phase === "h2") ? " stopped" : "") + (c.running && c.now >= c.halfEnd ? " over" : ""); }
     if (c.phase === "end") { paintCountdown(); paintGsCountdown(); }
     var su = document.getElementById("susp");
-    if (su) su.textContent = L.suspensions(G.events, c.now).map(function (s) { return sideName(s.team) + " #" + (s.n == null ? "?" : s.n) + " " + L.fmt(s.left); }).join("   ");
+    if (su) su.textContent = L.suspensions(G.events, c.now).map(function (s) { return sideName(s.team) + " " + (s.kind === "red" ? "short (red " + (s.n == null ? "?" : /^[A-D]$/.test(String(s.n)) ? "Off. " + s.n : "#" + s.n) + ")" : "#" + (s.n == null ? "?" : s.n)) + " " + L.fmt(s.left); }).join("   ");
   }
   setInterval(tick, 250);
 
@@ -355,7 +366,7 @@
     if (p === "ht" || p === "end") {
       openSheet('<h2>' + esc(label) + '?<button data-close>&times;</button></h2><p class="muted">The clock stops at ' + (p === "ht" ? G.meta.halfLen : G.meta.halfLen * 2) + ':00.' + (p === "end" && !G.meta.practice ? ' The final score goes to the site, the standings and the master file.' : '') + ' Corrections stay possible from the log.</p><button class="btn pri full" id="ok">' + esc(label) + '</button>');
       document.getElementById("ok").onclick = function () { closeSheet(); add({ type: "phase", p: p, t: p === "ht" ? G.meta.halfLen * 60 : G.meta.halfLen * 120 }); };
-    } else { add({ type: "phase", p: p, t: p === "h1" ? 0 : G.meta.halfLen * 60 }); if (p === "h2") confirmKeepers(); }
+    } else { add({ type: "phase", p: p, t: p === "h1" ? 0 : G.meta.halfLen * 60 }); if (p === "h2") { confirmKeepers(); toast("Teams changed ends on the screen"); } }
   }
   // At the start of the 2nd half teams often change keeper: confirm who is in goal for both sides.
   function confirmKeepers() {
@@ -434,8 +445,21 @@
       bindGrid(function (n) {
         closeSheet();
         add({ type: "shot", team: side, n: n, r: res, z: zone || undefined });
-        var sc = L.score(G.events);
-        toast((res === "goal" ? "Goal " : res === "saved" ? "Saved " : res === "blocked" ? "Blocked " : "Missed ") + (n == null ? "unknown" : "#" + n) + (zone ? " · " + zl(zone) : "") + (res === "goal" ? " · " + sc.A + "-" + sc.B : ""));
+        toast((res === "goal" ? "Goal " : res === "saved" ? "Saved " : res === "blocked" ? "Blocked " : "Missed ") + (n == null ? "unknown" : "#" + n) + (zone ? " · " + zl(zone) : "") + (res === "goal" ? " · " + scoreTxt() : ""));
+      });
+    } else if (a === "7m") {
+      // 7 metre throw in one place (Wei, Dec 24): result, then the thrower. Saved goes to the keeper in goal.
+      var r7 = "goal";
+      openSheet('<h2>7 metre throw · ' + esc(nm) + '<button data-close>&times;</button></h2>' +
+        '<p class="hint">Tap the result, then the ' + esc(nm) + ' thrower. Saved is credited to the ' + esc(sideName(side === "A" ? "B" : "A")) + ' keeper (' + esc(keeperLabel(side === "A" ? "B" : "A")) + ').</p>' +
+        '<div class="opts o3"><button class="opt on" data-r="goal">Goal</button><button class="opt" data-r="saved">Saved</button><button class="opt" data-r="missed">Missed</button></div>' +
+        playerGrid(side));
+      Array.prototype.forEach.call($sheet.querySelectorAll("[data-r]"), function (b) {
+        b.onclick = function () { r7 = b.getAttribute("data-r"); Array.prototype.forEach.call($sheet.querySelectorAll("[data-r]"), function (x) { x.classList.toggle("on", x === b); }); };
+      });
+      bindGrid(function (n) {
+        closeSheet(); add({ type: "shot", team: side, n: n, r: r7, z: "7M" });
+        toast("7 metre " + ({ goal: "goal", saved: "saved", missed: "missed" }[r7]) + " " + (n == null ? "unknown" : "#" + n) + (r7 === "goal" ? " · " + scoreTxt() : ""));
       });
     } else if (a === "2min" || a === "yellow" || a === "red" || a === "blue") {
       var k = a;
@@ -443,7 +467,7 @@
         (a === "blue" ? '<p class="hint">Blue card: shown after a red card when a written report follows. Enter the red card first.</p>' : '') +
         playerGrid(side, { officials: true }));
       bindGrid(function (n) { closeSheet(); add({ type: "pun", team: side, n: n, k: k }); var u = n == null || /^[A-D]$/.test(n) ? null : sanctions(side)[n];
-        toast(L.PUNS[k] + " · " + (n == null ? "unknown" : (/^[A-D]$/.test(n) ? "Official " + n : "#" + n)) + (k === "2min" && u && u["2min"] === 3 && !u.red ? ". Third suspension: enter the red card." : "")); });
+        toast(L.PUNS[k] + " · " + (n == null ? "unknown" : (/^[A-D]$/.test(n) ? "Official " + n : "#" + n)) + (k === "2min" && u && u["2min"] === 3 && !u.red ? ". Third suspension: enter the red card." : k === "red" ? ". Team plays short for 2 minutes." : "")); });
     } else if (a === "timeout") {
       openSheet('<h2>Team timeout · ' + esc(nm) + '<button data-close>&times;</button></h2><p class="muted">The clock stops. Tap Start clock on the whistle when play restarts.</p><button class="btn pri full" id="ok">Timeout ' + esc(nm) + '</button>');
       document.getElementById("ok").onclick = function () { closeSheet(); add({ type: "timeout", team: side }); };
