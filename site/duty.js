@@ -2,7 +2,7 @@
    Server: /.netlify/functions/duty (rules in netlify/duty-core.mjs). Nothing is stored in this file. */
 (function () {
   // USATH course: length as given by someone who completed it, for example "About 45 minutes". Empty hides the line.
-  var COURSE_TIME = "";
+  var COURSE_TIME = "plan 3 to 4 days in your free time";
   // Table tutorial on YouTube (timekeeper and scorekeeper, with chapters). Empty hides the button.
   var VIDEO_URL = "https://youtu.be/CsHMnPkzSvs";
   var COURSE_URL = "https://usath.learn-usa.etrainu.com/training/index.cfm?event=courses.pricing.main&category=7D0D1D45-048A-4216-B89D-0228BC5F1029";
