@@ -283,7 +283,7 @@
       '<div class="gmain">'+
         '<div class="gmeta">'+divPill(g)+' '+gameTitle(g)+' · '+g.time+'</div>'+
         schedTeam(g,"A")+schedTeam(g,"B")+
-        (PREVIEW_MODE?'':'<div class="goff">Refs: '+refName(g.refs)+' · Table: '+tableNames(g.table)+'</div>')+
+        '<div class="goff">Refs: '+refName(g.refs)+(PREVIEW_MODE?' (tentative)':' · Table: '+tableNames(g.table))+'</div>'+
       '</div>'+
       '<div class="gstat">'+statusPill(g.status)+(STATS_PUBLIC?'<br><a class="lc-link" href="live.html?game='+g.no+'">Live stats</a>':'')+'</div>'+
     '</div>';
@@ -293,8 +293,8 @@
       var gs = games.filter(function (g) { return g.day === d; });
       return '<div class="dayblock"><h3 class="dayhead">' + dayLabel(d) + '</h3>' + gs.map(rowHTML).join("") + '</div>';
     }).join("");
-    // While the site is in preview, the schedule is public as a tentative draft: referee pairs and table crews stay private.
-    var tentative = PREVIEW_MODE ? '<div class="card sched-note"><b>Tentative schedule.</b> The last men&rsquo;s place (M8) is still open. Times are throw-off times. Referees and table crews are added closer to the tournament. The schedule is not adjusted for team requests.</div>' : '';
+    // While the site is in preview, the schedule is public as a tentative draft: referee pairs show as tentative, table crews stay private.
+    var tentative = PREVIEW_MODE ? '<div class="card sched-note"><b>Tentative schedule.</b> The last men&rsquo;s place (M8) is still open. Times are throw-off times. Referee assignments are tentative and may change; table crews are added closer to the tournament. The schedule is not adjusted for team requests.</div>' : '';
     var legend = tentative + '<div class="sched-legend"><span class="lg lg-m">Men</span><span class="lg lg-w">Women</span><span class="lg-sw">Swatch = jersey each team wears this game</span></div>';
     el.innerHTML = legend + html;
   }
