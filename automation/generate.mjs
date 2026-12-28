@@ -143,6 +143,18 @@ async function tableDuty(sheets){
     console.log("Table duty: "+plan.writes.length+" cell(s) written to Games Schedule.");
   }catch(e){ console.warn("Table duty not updated: "+e.message); }
 }
+// Club list (Volunteer Master List) to the table duty function, so it can tell who has no spot yet and who
+// is not on the list. Never blocks the deploy.
+async function clubList(sheets){
+  const tok=process.env.VOTE_SYNC_TOKEN;
+  const members=M.mapMembers(sheets); if(!members.length){ console.log("Club list: no name found."); return; }
+  if(!tok||process.argv.indexOf("--local")>=0){ console.log("Club list: "+members.length+" name(s), not sent."); return; }
+  try{
+    const r=await fetch(DUTY_URL+"?op=members",{method:"POST",headers:{"Content-Type":"application/json","x-sync-token":tok},body:JSON.stringify({members})});
+    const t=await r.text(); if(!r.ok) throw new Error(r.status+" "+t.slice(0,200));
+    console.log("Club list sent to the table duty page: "+members.length+" name(s).");
+  }catch(e){ console.warn("Club list not sent: "+e.message); }
+}
 async function getSheets(names){
   const li=process.argv.indexOf("--local");
   if(li>=0){ const {readLocal}=await import("./readLocal.mjs"); return readLocal(process.argv[li+1],names); }
@@ -161,6 +173,9 @@ async function getSheets(names){
   // Registration list for the public "Registered teams" page. Optional tab, same safety as rosters.
   try{ Object.assign(sheets, await getSheets(["Registration 2027"])); }
   catch(e){ console.warn("Registration 2027 not read, keeping existing registration list:", e.message); }
+  // Club list for the table duty page. Optional tab.
+  try{ await clubList(await getSheets(["Volunteer Master List"])); }
+  catch(e){ console.warn("Volunteer Master List not read, club list kept as it was:", e.message); }
   // Team rosters submitted on the site (roster.html): push the team contacts so they can sign in,
   // merge accepted rosters into Rosters Master (in memory, before anything is mapped) and write
   // them back to the workbook. Never blocks the deploy.

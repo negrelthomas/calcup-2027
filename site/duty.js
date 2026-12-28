@@ -7,12 +7,12 @@
   var VIDEO_URL = "https://youtu.be/CsHMnPkzSvs";
   var COURSE_URL = "https://usath.learn-usa.etrainu.com/training/index.cfm?event=courses.pricing.main&category=7D0D1D45-048A-4216-B89D-0228BC5F1029";
   var COURSE_INFO = "https://www.usateamhandball.org/rules-officials";
-  var API = "/.netlify/functions/duty", TOK = "calcup_duty_token", ADM = "calcup_vote_admin";
+  var API = "/.netlify/functions/duty", TOK = "calcup_duty_token", ADM = "calcup_vote_admin", WHO = "calcup_duty_who";
   var root = document.getElementById("duty-app"); if (!root) return;
   var ADMIN = root.getAttribute("data-mode") === "admin";
   var DAYS = { Thu: "Thursday, January 28", Fri: "Friday, January 29", Sat: "Saturday, January 30", Sun: "Sunday, January 31" };
   var SHORT = { tk: "Timekeeper", sk: "Scorekeeper" };
-  var D = null, day = null, onlyOpen = false, editing = false, flash = null, openSeat = null;
+  var D = null, day = null, onlyOpen = false, editing = false, flash = null, openSeat = null, refresher = null, baseTitle = document.title;
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function get(k, ss) { try { return (ss ? sessionStorage : localStorage).getItem(k); } catch (e) { return null; } }
@@ -56,10 +56,10 @@
   function readyHTML() {
     return '<details class="rs-sec dt-ready"' + (D.me && D.me.trained ? "" : " open") + '><summary>Get ready for the table</summary><div class="dt-cards">' +
       '<div><h3><i class="ti ti-circle-check"></i> USATH table course</h3><ul><li>USA Team Handball&rsquo;s Timekeeper and Scorekeeper course for indoor handball</li><li>Online, at your own pace' + (COURSE_TIME ? ', <b>' + esc(COURSE_TIME) + '</b>' : '') + '</li><li>Free for active USATH members, with a certificate</li></ul>' +
-      '<p class="rs-small">Please invest a little time in it before the tournament: the clock, the suspensions and the score depend on the table.</p><a class="btn btn-pri rs-sm" href="' + esc(COURSE_URL) + '" target="_blank" rel="noopener">Open the course <i class="ti ti-external-link"></i></a> <a class="rs-small" href="' + COURSE_INFO + '" target="_blank" rel="noopener">USATH page for officials</a>' +
+      '<p class="rs-small">Please plan the time for it before the tournament: the clock, the suspensions and the score depend on the table.</p><a class="btn btn-pri rs-sm" href="' + esc(COURSE_URL) + '" target="_blank" rel="noopener">Open the course <i class="ti ti-external-link"></i></a> <a class="rs-small" href="' + COURSE_INFO + '" target="_blank" rel="noopener">USATH page for officials</a>' +
       '<p class="rs-small muted">Sign in with your USATH membership (Sport80) account.</p></div>' +
       '<div><h3><i class="ti ti-bolt"></i> Live scoring app</h3><ul><li>The scorekeeper enters goals, saves, cards and time outs on a phone or tablet</li><li>The website shows the score and game stats as they happen</li></ul>' + (VIDEO_URL ? '<a class="btn btn-pri rs-sm" href="' + esc(VIDEO_URL) + '" target="_blank" rel="noopener"><i class="ti ti-player-play"></i> Watch the tutorial (6 min)</a> ' : '') + '<a class="btn rs-btn2 rs-sm" href="assets/docs/CalCup_2027_Live_scoring_how_to.pdf" target="_blank">One page guide</a></div>' +
-      '<div><h3><i class="ti ti-clipboard-list"></i> At the table</h3><ul><li><b>Timekeeper:</b> clock, time outs, suspensions</li><li><b>Scorekeeper:</b> goals, cards, scoring app</li><li>Be there 15 minutes before the throw off</li></ul><a class="btn rs-btn2 rs-sm" href="assets/docs/CalCup_2027_At_the_table.pdf" target="_blank">Table duties sheet</a></div></div></details>';
+      '<div><h3><i class="ti ti-clipboard-list"></i> At the table</h3><ul><li><b>Timekeeper:</b> clock, time outs, suspensions</li><li><b>Scorekeeper:</b> goals, cards, scoring app</li><li>Come when the game before yours shows 5 minutes left on the game clock, not earlier (first game of a day: 10 minutes before the throw off)</li></ul><a class="btn rs-btn2 rs-sm" href="assets/docs/CalCup_2027_At_the_table.pdf" target="_blank">Table duties sheet</a></div></div></details>';
   }
   function seatHTML(g, s) {
     var v = g.seats[s], past = g.at && Date.now() >= g.at, inn = '<span class="dt-role">' + SHORT[s] + '</span>';
@@ -81,9 +81,11 @@
   }
   function meHTML() {
     var m = D.me;
-    if (!m.name || editing) return '<form class="card vt-card" id="f-me"><h3><i class="ti ti-users"></i> About you</h3><label for="dt-name">First and last name</label><div class="vt-row"><input id="dt-name" autocomplete="name" maxlength="60" value="' + esc(m.name) + '" required></div>' +
+    if (!m.name || !m.phone || editing) return '<form class="card vt-card" id="f-me"><h3><i class="ti ti-users"></i> About you</h3><label for="dt-name">First and last name</label><div class="vt-row"><input id="dt-name" autocomplete="name" maxlength="60" value="' + esc(m.name) + '" required></div>' +
+      '<label for="dt-tel">WhatsApp number</label><div class="vt-row"><input id="dt-tel" type="tel" autocomplete="tel" maxlength="24" placeholder="415 555 0100, or +33 6 12 34 56 78" value="' + esc(m.phone) + '" required></div>' +
+      '<p class="rs-small muted">Used only to send you WhatsApp reminders of your table duty during the tournament. Your number is seen by the organizers only, never on the site, and is not used for anything else. <a href="privacy.html">Privacy</a></p>' +
       '<p class="dt-lab">I play for or coach</p><div class="dt-cks">' + teamsBoxes(m.teams) + '</div><p class="rs-small muted">Leave empty if you do not play or coach at CalCup. Games of your team are blocked for you.</p>' +
-      '<label class="dt-ck"><input type="checkbox" id="dt-tr"' + (m.trained ? " checked" : "") + '> I completed the USATH timekeeper and scorekeeper course</label><div class="rs-actions"><button class="btn btn-ok" type="submit">Save</button>' + (m.name ? '<button class="btn btn-red" type="button" id="dt-cancel">Cancel</button>' : '') + '</div><p class="vt-msg" id="dt-mmsg" aria-live="polite"></p></form>';
+      '<label class="dt-ck"><input type="checkbox" id="dt-tr"' + (m.trained ? " checked" : "") + '> I completed the USATH timekeeper and scorekeeper course</label><div class="rs-actions"><button class="btn btn-ok" type="submit">Save</button>' + (m.name && m.phone ? '<button class="btn btn-red" type="button" id="dt-cancel">Cancel</button>' : '') + '</div><p class="vt-msg" id="dt-mmsg" aria-live="polite"></p></form>';
     var mine = []; D.games.forEach(function (g) { ["tk", "sk"].forEach(function (s) { if (g.seats[s].mine) mine.push('<li><b>' + esc(g.day + " " + g.time) + '</b> ' + esc(g.nameA + " v " + g.nameB) + ', ' + SHORT[s].toLowerCase() + '</li>'); }); });
     return '<div class="card vt-card dt-me"><div class="vt-bar"><span><b>' + esc(m.name) + '</b>' + (m.teams.length ? ' <span class="muted">' + esc(m.teams.map(function (t) { return D.clubTeams[t]; }).join(", ")) + '</span>' : '') + (m.trained ? ' <span class="pill vt-ok">USATH course done</span>' : '') + '</span><span><button type="button" class="vt-link" id="dt-edit">Edit</button> <button type="button" class="vt-link" id="dt-out"><i class="ti ti-logout"></i> Sign out</button></span></div>' +
       (mine.length ? '<p class="dt-lab">Your spots</p><ul class="dt-mine">' + mine.join("") + '</ul>' + (D.locked ? '<p class="rs-small muted">Spots can no longer be released here. Write to calcup@calheat.com if something comes up.</p>' : '') : '<p class="muted" style="margin:0">No spot yet. Pick one below.</p>') + '</div>';
@@ -98,7 +100,7 @@
     if (D.me) wireMe(); else wireSign();
     each("[data-take]", function (b) { b.onclick = function () {
       if (!D.me) { $("dt-sign").scrollIntoView({ behavior: "smooth", block: "center" }); $("dt-mail").focus({ preventScroll: true }); return msg("Sign in first, then take your spot.", ""); }
-      if (!D.me.name || editing) { $("f-me").scrollIntoView({ behavior: "smooth", block: "center" }); $("dt-name").focus({ preventScroll: true }); return; }
+      if (!D.me.name || !D.me.phone || editing) { $("f-me").scrollIntoView({ behavior: "smooth", block: "center" }); $(D.me.name ? "dt-tel" : "dt-name").focus({ preventScroll: true }); return; }
       seatCall("take", b, "Taking...");
     }; });
     each("[data-rel]", function (b) { b.onclick = function () { if (b.dataset.sure) return seatCall("release", b, "Releasing..."); b.dataset.sure = 1; b.textContent = "Tap again to release"; setTimeout(function () { if (b.isConnected && !b.disabled) { delete b.dataset.sure; b.textContent = "Release"; } }, 4000); }; });
@@ -122,7 +124,7 @@
   function wireMe() {
     if ($("f-me")) {
       $("f-me").onsubmit = function (e) { e.preventDefault(); var f = this, b = f.querySelector("button[type=submit]"); busy(b, true, "Saving...");
-        api("me", { name: $("dt-name").value, teams: pickedTeams(f), trained: $("dt-tr").checked }, "PUT").then(function (r) { busy(b, false); if (!r.ok) { $("dt-mmsg").textContent = r.message || "Not saved."; $("dt-mmsg").className = "vt-msg bad"; return; } D = r; editing = false; render(); }); };
+        api("me", { name: $("dt-name").value, phone: $("dt-tel").value, teams: pickedTeams(f), trained: $("dt-tr").checked }, "PUT").then(function (r) { busy(b, false); if (!r.ok) { $("dt-mmsg").textContent = r.message || "Not saved."; $("dt-mmsg").className = "vt-msg bad"; return; } D = r; editing = false; render(); }); };
       if ($("dt-cancel")) $("dt-cancel").onclick = function () { editing = false; render(); };
       return;
     }
@@ -136,12 +138,59 @@
   /* ---------- organizers ---------- */
   var WARN = { plays: "Their team plays this game", twice: "Same person on both seats", maybe: "Their team may play this game", next: "Their team plays next" };
   function adminLogin(m) {
-    root.innerHTML = '<div class="card vt-card vt-signin"><h3><i class="ti ti-lock"></i> Organizer sign in</h3><form id="f-adm" class="vt-form"><label for="dt-adm">Organizer token (same as the voting admin page)</label><div class="vt-row"><input id="dt-adm" type="password" autocomplete="current-password" required><button class="btn btn-ok" type="submit">Open</button></div></form><p class="vt-msg bad">' + esc(m || "") + '</p></div>';
-    $("f-adm").onsubmit = function (e) { e.preventDefault(); set(ADM, $("dt-adm").value.trim(), true); loadAdmin(); };
+    root.innerHTML = '<div class="card vt-card vt-signin"><h3><i class="ti ti-lock"></i> Organizer sign in</h3><form id="f-adm" class="vt-form"><label for="dt-who">Your name (recorded with each change you make)</label><div class="vt-row"><input id="dt-who" autocomplete="name" maxlength="40" value="' + esc(get(WHO) || "") + '" required></div>' +
+      (get(ADM, true) ? '<div class="vt-row"><button class="btn btn-ok" type="submit">Open</button></div>' : '<label for="dt-adm">Organizer token (same as the voting admin page)</label><div class="vt-row"><input id="dt-adm" type="password" autocomplete="current-password" required><button class="btn btn-ok" type="submit">Open</button></div>') + '</form><p class="vt-msg bad">' + esc(m || "") + '</p></div>';
+    $("f-adm").onsubmit = function (e) { e.preventDefault(); set(WHO, $("dt-who").value.trim()); if ($("dt-adm")) set(ADM, $("dt-adm").value.trim(), true); loadAdmin(); };
   }
   function loadAdmin() {
-    if (!get(ADM, true)) return adminLogin();
-    api("admin").then(function (r) { if (r._s === 401) { set(ADM, null, true); return adminLogin("Wrong token."); } if (!r.ok) { root.innerHTML = '<p class="vt-msg bad">' + esc(r.message || "Could not load.") + '</p>'; return; } D = r; renderAdmin(); });
+    if (!get(ADM, true) || !get(WHO)) return adminLogin();
+    api("admin").then(function (r) { if (r._s === 401) { set(ADM, null, true); return adminLogin("Wrong token."); } if (!r.ok) { root.innerHTML = '<p class="vt-msg bad">' + esc(r.message || "Could not load.") + '</p>'; return; } D = r; renderAdmin();
+      // keep the WhatsApp reminders current: reload every minute unless the organizer is typing or has a seat open
+      if (!refresher) refresher = setInterval(function () { var a = document.activeElement; if (!openSeat && !document.hidden && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) loadAdmin(); }, 60000); });
+  }
+  function waLink(r) { return "https://wa.me/" + String(r.phone).replace(/\D/g, "") + "?text=" + encodeURIComponent(r.text); }
+  function waItem(r, now) {
+    var mins = Math.round((r.start - now) / 60000), when = mins > 0 ? "starts in " + mins + " min" : "started";
+    return '<tr><td><b>' + r.stage + ' min</b></td><td>' + esc(r.name) + '</td><td>' + esc((r.games.length > 1 ? "Games " : "Game ") + r.games.join(", ")) + ' <span class="muted">' + stamp(r.start).split(", ").pop() + ", " + when + '</span></td><td>' +
+      (r.sent ? '<span class="muted">Sent ' + stamp(r.sent.at).split(", ").pop() + (r.sent.by ? " by " + esc(r.sent.by) : "") + '</span> <button type="button" class="vt-link" data-waun="' + esc(r.id) + '">Undo</button>'
+        : '<a class="btn btn-ok rs-sm dt-wa" href="' + esc(waLink(r)) + '" target="_blank" rel="noopener" data-wa="' + esc(r.id) + '">Open in WhatsApp</a>') + '</td></tr>';
+  }
+  function waHTML() {
+    var now = Date.now(), W = D.wa || [], due = W.filter(function (r) { return !r.sent && r.due <= now && now < r.start; }), soon = W.filter(function (r) { return !r.sent && r.due > now && r.due <= now + 3 * 3600e3; }),
+      done = W.filter(function (r) { return r.sent && now < r.start + 3 * 3600e3; }), next = W.filter(function (r) { return !r.sent && r.due > now; })[0];
+    document.title = (due.length ? "(" + due.length + ") " : "") + baseTitle;
+    var tbl = function (l) { return '<div class="dt-scroll"><table class="rs-tbl"><tbody>' + l.map(function (r) { return waItem(r, now); }).join("") + '</tbody></table></div>'; };
+    return '<div class="card vt-card dt-waq noprint"><h3><i class="ti ti-brand-whatsapp"></i> WhatsApp reminders' + (due.length ? ' <span class="pill rs-warn">' + due.length + ' to send</span>' : "") + '</h3>' +
+      '<p class="rs-small muted">Prepared 60 and 15 minutes before the first game of each shift (games in a row count as one shift). The button opens WhatsApp with the message written; press send there. The list refreshes every minute.</p>' +
+      (due.length ? '<p class="dt-lab">To send now</p>' + tbl(due) : '<p class="muted" style="margin:0">Nothing to send now.' + (next ? " Next: " + esc(next.name) + ", " + stamp(next.due) + "." : "") + '</p>') +
+      (soon.length ? '<p class="dt-lab">Next 3 hours</p>' + tbl(soon) : "") + (done.length ? '<details class="rs-sec" data-sec="wa-sent"><summary>Sent (' + done.length + ')</summary>' + tbl(done) + '</details>' : "") +
+      (D.waMissing && D.waMissing.length ? '<p class="rs-small rs-warn">No WhatsApp number, no reminder: ' + esc(D.waMissing.join(", ")) + '</p>' : "") + '</div>';
+  }
+  function spotsOf(p) {
+    var o = []; D.games.forEach(function (g) { ["tk", "sk"].forEach(function (s) { var v = g.seats[s]; if (v.taken && ((p.email && v.email === p.email) || (!v.email && v.name === p.name))) o.push(g.day + " " + g.time + ", game " + g.no + ", " + g.nameA + " v " + g.nameB + ": " + SHORT[s].toLowerCase()); }); }); return o;
+  }
+  function waText(p) {
+    var sp = spotsOf(p), hi = "Hi " + String(p.name || "").split(" ")[0] + ", this is the CalCup 2027 team. ", url = location.origin + "/duty.html";
+    return sp.length ? hi + "Your table duty (throw off times):\n" + sp.join("\n") + "\nPlease come to the scoring table when the game before yours shows 5 minutes left on the game clock, not earlier (first game of a day: 10 minutes before the throw off).\nBefore your first game, the 6 minute tutorial and the two sheets:\nTutorial: " + VIDEO_URL + "\nTable duties: " + location.origin + "/assets/docs/CalCup_2027_At_the_table.pdf\nLive scoring: " + location.origin + "/assets/docs/CalCup_2027_Live_scoring_how_to.pdf\nYour spots: " + url
+      : hi + "Every game needs a timekeeper and a scorekeeper. Please choose your table duty spot here: " + url;
+  }
+  // Opens WhatsApp with the message written. Nothing is sent until the organizer presses send there.
+  function waBtn(p) { return p.phone ? '<a class="btn btn-ok rs-sm dt-wa" href="https://wa.me/' + esc(p.phone.replace(/\D/g, "")) + '?text=' + esc(encodeURIComponent(waText(p))) + '" target="_blank" rel="noopener" aria-label="WhatsApp ' + esc(p.name) + '">WhatsApp</a>' : '<span class="muted">No number</span>'; }
+  function peopleHTML() {
+    var off = D.people.filter(function (p) { return p.club === false; }).length;
+    return '<details class="rs-sec" data-sec="people"><summary>People signed in (' + D.people.length + ')' + (off ? ' &middot; <span class="rs-warn">' + off + ' not on the club list</span>' : '') + '</summary>' + (D.people.length ? '<div class="dt-scroll"><table class="rs-tbl"><thead><tr><th>Name</th><th>WhatsApp</th><th>Email</th><th>Teams</th><th>Course</th><th>Club list</th><th>Spots</th><th></th></tr></thead><tbody>' + D.people.map(function (p) { return '<tr><td>' + esc(p.name || "(no name yet)") + '</td><td>' + esc(p.phone) + '</td><td>' + esc(p.email) + '</td><td>' + esc(p.teams.map(function (t) { return D.clubTeams[t]; }).join(", ")) + '</td><td>' + (p.trained ? "Yes" : "No") + '</td><td>' + (p.club == null ? "" : p.club ? "Yes" : '<b class="rs-warn">Check</b>') + '</td><td>' + p.spots + '</td><td>' + waBtn(p) + '</td></tr>'; }).join("") + '</tbody></table></div>' : '<p class="muted">Nobody yet.</p>') + '</details>';
+  }
+  function clubHTML() {
+    var c = D.club;
+    return '<details class="rs-sec" data-sec="club"><summary>' + (c.total ? 'Club members without a spot (' + c.waiting.length + ' of ' + c.total + ')' : 'Club members without a spot') + '</summary>' + (c.total ? '<p class="rs-small muted">From the Volunteer Master List of the master file, read ' + stamp(c.at) + '.</p>' + (c.waiting.length ? '<div class="dt-scroll"><table class="rs-tbl"><thead><tr><th>Name</th><th>WhatsApp</th><th>Email</th><th>Signed in</th><th></th></tr></thead><tbody>' + c.waiting.map(function (p) { return '<tr><td>' + esc(p.name) + '</td><td>' + esc(p.phone) + '</td><td>' + esc(p.email) + '</td><td>' + (p.signedIn ? "Yes" : "No") + '</td><td>' + waBtn(p) + '</td></tr>'; }).join("") + '</tbody></table></div>' : '<p class="muted">Everyone on the list has a spot.</p>') : '<p class="muted">The club list has not been read yet. It comes from the Volunteer Master List of the master file at the next site update.</p>') + '</details>';
+  }
+  function stamp(t) { return t ? new Date(t).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""; }
+  var ACTS = { take: "took", release: "released", assign: "assigned", clear: "opened", restore: "gave back" };
+  function logHTML() {
+    return '<details class="rs-sec" data-sec="log"><summary>Change history (' + D.log.length + ')</summary>' + (D.log.length ? '<div class="dt-scroll"><table class="rs-tbl"><thead><tr><th>When</th><th>By</th><th>Change</th></tr></thead><tbody>' + D.log.map(function (e) {
+      var spot = e.no ? "game " + e.no + ", " + SHORT[e.seat].toLowerCase() : "";
+      var txt = e.act === "name" ? "changed their name from " + e.was + " to " + e.who : e.act === "assign" ? "assigned " + e.who + " to " + spot + (e.was ? " (was " + e.was + ")" : "") : e.act === "restore" ? "gave " + spot + " back to " + e.who + (e.was && e.was !== e.who ? " (was " + e.was + ")" : "") : ACTS[e.act] + " " + spot + (e.act === "clear" && e.was ? " (was " + e.was + ")" : "");
+      return '<tr><td>' + stamp(e.at) + '</td><td>' + esc(e.by) + (e.email ? ' <span class="muted">' + esc(e.email) + '</span>' : '') + '</td><td>' + esc(txt) + '</td></tr>'; }).join("") + '</tbody></table></div>' : '<p class="muted">No change yet.</p>') + '</details>';
   }
   function aSeat(g, s) {
     var v = g.seats[s], k = g.no + "-" + s;
@@ -151,38 +200,43 @@
     if (!openSeat || openSeat.split("-")[0] !== String(g.no)) return "";
     var s = openSeat.split("-")[1], v = g.seats[s];
     return '<form class="dt-panel" id="f-as"><div class="vt-bar"><b>Game ' + g.no + ', ' + SHORT[s].toLowerCase() + (v.taken ? ': ' + esc(v.name) + (v.email ? ' <span class="muted">' + esc(v.email) + '</span>' : '') : ': open') + '</b><button type="button" class="rs-x" id="as-x" aria-label="Close"><i class="ti ti-x"></i></button></div>' +
-      '<div class="dt-as"><input id="as-name" list="as-people" placeholder="First and last name" maxlength="60" aria-label="Name" required><input id="as-mail" type="email" placeholder="Email (optional)" maxlength="80" aria-label="Email"></div><datalist id="as-people">' + D.people.filter(function (p) { return p.name; }).map(function (p) { return '<option value="' + esc(p.name) + '">' + p.spots + ' spot(s)</option>'; }).join("") + '</datalist>' +
+      '<div class="dt-as"><input id="as-name" list="as-people" placeholder="First and last name" maxlength="60" aria-label="Name" required><input id="as-mail" type="email" placeholder="Email (optional)" maxlength="80" aria-label="Email"><input id="as-tel" type="tel" placeholder="WhatsApp number (optional)" maxlength="24" aria-label="WhatsApp number"></div><datalist id="as-people">' + D.people.filter(function (p) { return p.name; }).map(function (p) { return '<option value="' + esc(p.name) + '">' + p.spots + ' spot(s)</option>'; }).join("") + D.club.waiting.filter(function (p) { return !p.signedIn; }).map(function (p) { return '<option value="' + esc(p.name) + '">Club list, no spot</option>'; }).join("") + '</datalist>' +
       '<div class="dt-cks">' + teamsBoxes([]) + '</div><label class="dt-ck"><input type="checkbox" id="as-notify"> Email them their table duty</label>' +
-      '<div class="rs-actions"><button class="btn btn-ok" type="submit">Assign</button>' + (v.taken ? '<button class="btn btn-red" type="button" id="as-clear">Open this seat</button>' : '') + (v.pattern && !v.lead ? '<button class="btn rs-btn2" type="button" id="as-restore">Give back to Wei Wang</button>' : '') + '</div><p class="vt-msg" id="as-msg" aria-live="polite"></p></form>';
+      '<div class="rs-actions"><button class="btn btn-ok" type="submit">Assign</button>' + (v.taken ? '<button class="btn btn-red" type="button" id="as-clear">Open this seat</button>' : '') + (v.pattern && !v.lead ? '<button class="btn rs-btn2" type="button" id="as-restore">Give back to Wei Wang</button>' : '') + (v.taken && !v.lead && v.phone ? waBtn(v) : '') + '</div><p class="vt-msg" id="as-msg" aria-live="polite"></p></form>';
   }
   function renderAdmin() {
     var warn = 0; D.games.forEach(function (g) { ["tk", "sk"].forEach(function (s) { var c = g.seats[s].conflict; if (c === "plays" || c === "twice") warn++; }); });
-    root.innerHTML = '<div class="vt-bar noprint dt-abar"><span><b>' + D.open + '</b> of ' + D.total + ' spots open' + (warn ? ' &middot; <b class="rs-warn">' + warn + ' conflict(s) to fix</b>' : '') + '</span><span><button type="button" class="vt-link" id="dt-print"><i class="ti ti-file-text"></i> Print check in sheet</button> <button type="button" class="vt-link" id="dt-csv"><i class="ti ti-download"></i> CSV</button> <button type="button" class="vt-link" id="dt-aout"><i class="ti ti-logout"></i> Sign out</button></span></div>' +
-      '<div class="noprint">' + flashHTML() + tabs() + '<h2 class="dt-day">' + DAYS[day] + '</h2><div class="dt-list">' + (shown().map(function (g) { return '<div class="dt-row">' + gameHead(g) + '<div class="dt-seats">' + aSeat(g, "tk") + aSeat(g, "sk") + '</div>' + panel(g) + '</div>'; }).join("") || '<p class="muted">No open spot on this day.</p>') + '</div>' +
-      '<details class="rs-sec"><summary>People signed in (' + D.people.length + ')</summary>' + (D.people.length ? '<table class="rs-tbl"><thead><tr><th>Name</th><th>Email</th><th>Teams</th><th>Course</th><th>Spots</th></tr></thead><tbody>' + D.people.map(function (p) { return '<tr><td>' + esc(p.name) + '</td><td>' + esc(p.email) + '</td><td>' + esc(p.teams.map(function (t) { return D.clubTeams[t]; }).join(", ")) + '</td><td>' + (p.trained ? "Yes" : "No") + '</td><td>' + p.spots + '</td></tr>'; }).join("") + '</tbody></table>' : '<p class="muted">Nobody yet.</p>') + '</details></div>' + printHTML();
+    var up = {}; each("details[data-sec]", function (d) { up[d.getAttribute("data-sec")] = d.open; });
+    root.innerHTML = '<div class="vt-bar noprint dt-abar"><span><b>' + D.open + '</b> of ' + D.total + ' spots open' + (warn ? ' &middot; <b class="rs-warn">' + warn + ' conflict(s) to fix</b>' : '') + ' &middot; Email reminders <b>' + (D.reminders ? 'on' : 'off') + '</b></span><span><button type="button" class="vt-link" id="dt-print"><i class="ti ti-file-text"></i> Print check in sheet</button> <button type="button" class="vt-link" id="dt-csv"><i class="ti ti-download"></i> CSV</button> <button type="button" class="vt-link" id="dt-aout"><i class="ti ti-logout"></i> Sign out</button></span></div>' +
+      '<div class="noprint">' + flashHTML() + waHTML() + tabs() + '<h2 class="dt-day">' + DAYS[day] + '</h2><div class="dt-list">' + (shown().map(function (g) { return '<div class="dt-row">' + gameHead(g) + '<div class="dt-seats">' + aSeat(g, "tk") + aSeat(g, "sk") + '</div>' + panel(g) + '</div>'; }).join("") || '<p class="muted">No open spot on this day.</p>') + '</div>' +
+      peopleHTML() + clubHTML() + logHTML() + '</div>' + printHTML();
+    each("details[data-sec]", function (d) { d.open = !!up[d.getAttribute("data-sec")]; });
     wireTabs(renderAdmin);
+    // the link opens WhatsApp; the reminder is marked sent at the same time
+    each("[data-wa]", function (a) { a.onclick = function () { api("wa", { id: a.getAttribute("data-wa"), who: get(WHO) || "" }).then(function () { loadAdmin(); }); }; });
+    each("[data-waun]", function (b) { b.onclick = function () { api("wa", { id: b.getAttribute("data-waun"), undo: true }).then(function () { loadAdmin(); }); }; });
     $("dt-print").onclick = function () { window.print(); };
     $("dt-csv").onclick = csv;
     $("dt-aout").onclick = function () { set(ADM, null, true); adminLogin(); };
     each("[data-k]", function (b) { b.onclick = function () { var k = b.getAttribute("data-k"); openSeat = openSeat === k ? null : k; renderAdmin(); if (openSeat) $("as-name").focus(); }; });
     if ($("f-as")) {
       var p = openSeat.split("-"), base = { no: Number(p[0]), seat: p[1] };
-      var run = function (op, extra, b, label, done) { busy(b, true, label); api(op, Object.assign({}, base, extra || {})).then(function (r) { busy(b, false); if (!r.ok) { $("as-msg").textContent = r.message || "Not saved."; $("as-msg").className = "vt-msg bad"; return; } note(done + (r.mailed === true ? " Email sent." : r.mailed === false ? " The email could not be sent." : "")); openSeat = null; loadAdmin(); }); };
+      var run = function (op, extra, b, label, done) { busy(b, true, label); api(op, Object.assign({ who: get(WHO) || "" }, base, extra || {})).then(function (r) { busy(b, false); if (!r.ok) { $("as-msg").textContent = r.message || "Not saved."; $("as-msg").className = "vt-msg bad"; return; } note(done + (r.mailed === true ? " Email sent." : r.mailed === false ? " The email could not be sent." : "")); openSeat = null; loadAdmin(); }); };
       $("as-x").onclick = function () { openSeat = null; renderAdmin(); };
-      $("as-name").onchange = function () { var n = this.value, q = D.people.filter(function (x) { return x.name === n; })[0]; if (q) { $("as-mail").value = q.email; each('#f-as input[name="team"]', function (c) { c.checked = q.teams.indexOf(c.value) >= 0; }); } };
-      $("f-as").onsubmit = function (e) { e.preventDefault(); run("assign", { name: $("as-name").value, email: $("as-mail").value, teams: pickedTeams(this), notify: $("as-notify").checked }, this.querySelector("button[type=submit]"), "Assigning...", "Assigned."); };
+      $("as-name").onchange = function () { var n = this.value, q = D.people.concat(D.club.waiting).filter(function (x) { return x.name === n; })[0]; if (q) { $("as-mail").value = q.email; $("as-tel").value = q.phone || ""; each('#f-as input[name="team"]', function (c) { c.checked = (q.teams || []).indexOf(c.value) >= 0; }); } };
+      $("f-as").onsubmit = function (e) { e.preventDefault(); run("assign", { name: $("as-name").value, email: $("as-mail").value, phone: $("as-tel").value, teams: pickedTeams(this), notify: $("as-notify").checked }, this.querySelector("button[type=submit]"), "Assigning...", "Assigned."); };
       if ($("as-clear")) $("as-clear").onclick = function () { run("clear", null, this, "Opening...", "Seat open."); };
       if ($("as-restore")) $("as-restore").onclick = function () { run("restore", null, this, "Saving...", "Seat given back to Wei Wang."); };
     }
   }
   function printHTML() {
-    return '<div class="dt-print">' + days().map(function (d) { return '<section><h2>CalCup XX table duty: ' + DAYS[d] + '</h2><table><thead><tr><th>Game</th><th>Throw off</th><th>Teams</th><th>Timekeeper</th><th>Signed in</th><th>Scorekeeper</th><th>Signed in</th></tr></thead><tbody>' + D.games.filter(function (g) { return g.day === d; }).map(function (g) { return '<tr><td>' + g.no + '</td><td>' + esc(g.time) + '</td><td>' + esc(g.nameA + " v " + g.nameB) + '</td><td>' + esc(g.seats.tk.name || "") + '</td><td></td><td>' + esc(g.seats.sk.name || "") + '</td><td></td></tr>'; }).join("") + '</tbody></table><p>Be at the table 15 minutes before the throw off and initial your box. San Francisco CalHeat reserves the right to assign people to table duty, or to move them, based on their game schedule.</p></section>'; }).join("") + '</div>';
+    return '<div class="dt-print">' + days().map(function (d) { return '<section><h2>CalCup XX table duty: ' + DAYS[d] + '</h2><table><thead><tr><th>Game</th><th>Throw off</th><th>Teams</th><th>Timekeeper</th><th>Signed in</th><th>Scorekeeper</th><th>Signed in</th></tr></thead><tbody>' + D.games.filter(function (g) { return g.day === d; }).map(function (g) { return '<tr><td>' + g.no + '</td><td>' + esc(g.time) + '</td><td>' + esc(g.nameA + " v " + g.nameB) + '</td><td>' + esc(g.seats.tk.name || "") + '</td><td></td><td>' + esc(g.seats.sk.name || "") + '</td><td></td></tr>'; }).join("") + '</tbody></table><p>Come to the table when the game before shows 5 minutes left on the game clock (first game of a day: 10 minutes before the throw off) and initial your box. San Francisco CalHeat reserves the right to assign people to table duty, or to move them, based on their game schedule.</p></section>'; }).join("") + '</div>';
   }
   function csv() {
     // a leading = + - @ would run as a formula in Excel
-    var q = function (s) { s = String(s == null ? "" : s); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-    var L = [["Game", "Day", "Throw off", "Team A", "Team B", "Seat", "Name", "Email", "USATH course", "Note"].map(q).join(",")];
-    D.games.forEach(function (g) { ["tk", "sk"].forEach(function (s) { var v = g.seats[s]; L.push([g.no, g.day, g.time, g.nameA, g.nameB, SHORT[s], v.name, v.email, v.taken ? (v.trained ? "Yes" : "No") : "", WARN[v.conflict] || ""].map(q).join(",")); }); });
+    var q = function (s) { s = String(s == null ? "" : s); if (/^[=+\-@]/.test(s) && !/^\+\d+$/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+    var L = [["Game", "Day", "Throw off", "Team A", "Team B", "Seat", "Name", "Email", "WhatsApp", "USATH course", "Note"].map(q).join(",")];
+    D.games.forEach(function (g) { ["tk", "sk"].forEach(function (s) { var v = g.seats[s]; L.push([g.no, g.day, g.time, g.nameA, g.nameB, SHORT[s], v.name, v.email, v.phone, v.taken ? (v.trained ? "Yes" : "No") : "", WARN[v.conflict] || ""].map(q).join(",")); }); });
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + L.join("\n")], { type: "text/csv" })); a.download = "CalCup_2027_table_duty.csv"; a.click();
   }
   if (ADMIN) loadAdmin(); else load();

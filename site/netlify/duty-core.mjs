@@ -63,3 +63,43 @@ export function effective(games, stored) {
   }));
   return out;
 }
+
+// Mobile number in international form (+14155550100), "" when it does not look like one. Ten digits are read as US.
+export function normPhone(v) {
+  const t = String(v == null ? "" : v).trim(), d = t.replace(/\D/g, "");
+  if (/[^\d\s().+\-]/.test(t)) return "";
+  if (/^\+/.test(t)) return /^1/.test(d) ? (d.length === 11 ? "+" + d : "") : d.length >= 8 && d.length <= 15 ? "+" + d : "";
+  if (d.length === 10) return "+1" + d;
+  return d.length === 11 && d[0] === "1" ? "+" + d : "";
+}
+
+// Club list (Volunteer Master List of the workbook). Same person: same email, or same first and last word of
+// the name without accents, capitals or anything in brackets.
+export function nameKey(n) {
+  const w = String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z\s-]/g, "").trim().split(/\s+/).filter(Boolean);
+  return w.length > 1 ? w[0] + " " + w[w.length - 1] : w[0] || "";
+}
+export const samePerson = (a, b) => !!((a.email && a.email === b.email) || (nameKey(a.name) && nameKey(a.name) === nameKey(b.name)));
+
+// Shifts: one person's spots in a row on the same day (the next game in the schedule, or both seats of one
+// game) form one shift, so a WhatsApp reminder goes only before the first game of each shift. `eff` maps
+// "no-seat" to { name, email, phone, lead }. Wei is one person for all her seats.
+export function shifts(games, eff) {
+  const list = sorted(games), idx = {}, people = {}, out = [];
+  list.forEach((g, i) => (idx[g.no] = i));
+  list.forEach((g) => Object.keys(SEATS).forEach((seat) => {
+    const v = (eff || {})[g.no + "-" + seat]; if (!v || !v.name) return;
+    const key = v.lead ? "lead" : v.email || nameKey(v.name); if (!key) return;
+    const p = (people[key] = people[key] || { key, name: v.name, phone: "", lead: !!v.lead, spots: [] });
+    if (!p.phone && v.phone) p.phone = v.phone;
+    p.spots.push({ no: g.no, seat, i: idx[g.no], day: g.day, at: throwOff(g) });
+  }));
+  Object.values(people).forEach((p) => {
+    let cur = null;
+    p.spots.sort((a, b) => a.i - b.i || (a.seat === "tk" ? -1 : 1)).forEach((x) => {
+      if (cur && cur.last.day === x.day && x.i - cur.last.i <= 1) { cur.spots.push(x); cur.last = x; return; }
+      cur = { key: p.key, name: p.name, phone: p.phone, lead: p.lead, start: x.at, spots: [x], last: x }; out.push(cur);
+    });
+  });
+  return out.map(({ last, ...sh }) => ({ ...sh, spots: sh.spots.map((x) => ({ no: x.no, seat: x.seat })) })).sort((a, b) => (a.start || 0) - (b.start || 0));
+}

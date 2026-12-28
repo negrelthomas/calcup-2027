@@ -1086,7 +1086,8 @@ table.lb tr.me td{background:var(--orange-tint)}
 .dt-a.empty{border-style:dashed;border-color:var(--orange)}.dt-a.empty b{color:var(--orange-dark)}
 .dt-a.bad{border-color:var(--red);background:#FBF0F0}.dt-a small{font-size:12px;color:var(--red)}.dt-a.taken small{color:var(--orange-dark)}.dt-a small.ok{color:var(--green)}
 .dt-panel{grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px}
-.dt-as{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.dt-as{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:6px}
+.dt-scroll{overflow-x:auto}.dt-scroll td{vertical-align:middle}.dt-scroll td:first-child{white-space:nowrap}.dt-wa{white-space:nowrap}
 .dt-as input{font:inherit;font-size:14px;padding:9px 10px;border:1px solid #cfd8e2;border-radius:8px;min-width:0}
 .dt-print{display:none}
 @media (max-width:760px){.dt-row{grid-template-columns:1fr}.dt-cards{grid-template-columns:1fr}.dt-only{margin-left:0}.dt-as{grid-template-columns:1fr}.dt-me .vt-bar{align-items:flex-start}}
@@ -1097,3 +1098,4 @@ table.lb tr.me td{background:var(--orange-tint)}
   .dt-print h2{font-size:16pt}.dt-print table{width:100%;border-collapse:collapse;font-size:10pt}.dt-print th,.dt-print td{border:1px solid #555;padding:7px 5px;text-align:left}.dt-print th:nth-child(5),.dt-print th:nth-child(7){width:11%}
 }
 .dt-abar{margin-top:18px}
+.dt-waq{margin-top:14px}.dt-waq h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.dt-waq .rs-tbl td{vertical-align:middle}

@@ -651,3 +651,17 @@ export function mergeSiteRosters(sheets, live){
   });
   return res;
 }
+
+// Club list for the table duty page: Volunteer Master List, one row per person. Emails and mobile numbers go
+// only to the table duty function, never into data.js.
+export function mapMembers(sheets){
+  const rows=sheets["Volunteer Master List"]; if(!rows) return [];
+  const {r,idx}=findHeader(rows,["First Name","Last Name"]); const out=[], seen={};
+  for(let i=r+1;i<rows.length;i++){ const row=rows[i]||[]; const s=(h)=>String(val(row,idx,h)==null?"":val(row,idx,h)).replace(/\s+/g," ").trim();
+    const first=s("First Name"), last=s("Last Name");
+    if(!first&&!last){ if(out.length) break; continue; } // the 2026 statistics start after an empty row
+    if(!first||!last||/^referee$/i.test(s("Notes"))) continue; // referees do not take table duty
+    const name=first+" "+last; if(seen[name.toLowerCase()]) continue; seen[name.toLowerCase()]=1;
+    out.push({ name, email:s("Email"), phone:s("Phone") }); }
+  return out;
+}

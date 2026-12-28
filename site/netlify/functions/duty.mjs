@@ -4,53 +4,39 @@
 // Rules in ../duty-core.mjs; games come from data.js, so the sheet follows the published schedule.
 //
 // Routes (/.netlify/functions/duty?op=...):
-//   GET  op=sheet                    games and seats; names only for signed in people, otherwise "taken"
+//   GET  op=sheet                    games and seats; names for signed in people, and for everyone from DUTY_NAMES_AT
 //   POST op=code     {email}         emails a 6 digit sign in code
 //   POST op=verify   {email,code}    returns a session token
-//   PUT  op=me       Bearer {name, teams[], trained}  name, CalHeat teams, USATH course done
+//   PUT  op=me       Bearer {name, phone, teams[], trained}  name, WhatsApp number, CalHeat teams, USATH course done
 //   POST op=take     Bearer {no, seat}
 //   POST op=release  Bearer {no, seat}   until the lock (DUTY_LOCK, default Wed Jan 27, 2027, 6 PM Pacific)
 //   POST op=logout   Bearer
-//   GET  op=admin    x-admin-token   every seat with emails and warnings, and everyone who signed in
-//   POST op=assign   x-admin-token   {no, seat, name, email, teams[], notify}
+//   GET  op=admin    x-admin-token   every seat with contacts and warnings, everyone who signed in, club list, change history
+//   POST op=assign   x-admin-token   {no, seat, name, email, phone, teams[], notify, who}  who = the organizer, for the history
 //   POST op=clear    x-admin-token   {no, seat}   opens the seat, also one held by Wei
 //   POST op=restore  x-admin-token   {no, seat}   back to the default pattern
+//   POST op=wa       x-admin-token   {id, who, undo}  marks a prepared WhatsApp reminder as sent (or not)
 //   GET  op=export   x-sync-token    names per game for data.js and Games Schedule
 //   POST op=written  x-sync-token    {written:{"12-tk":"Name"}}  names the GitHub Action put in the workbook
+//   POST op=members  x-sync-token    {members:[{name,email,phone}]}  club list, from Volunteer Master List
 //
 // Environment: VOTE_ADMIN_TOKEN, VOTE_SYNC_TOKEN, RESEND_API_KEY, VOTE_FROM (shared with voting),
-//   DUTY_LOCK (optional), DUTY_DEV_CODES=1 testing only: returns the sign in code instead of emailing it.
-import { DATA } from "../duty-games.mjs";
-import { getStore } from "@netlify/blobs";
+//   DUTY_NAMES_AT (names public from, default Mon Jan 4, 2027, 10 AM Pacific), DUTY_NOTIFY (who is told of a
+//   released spot, default ROSTER_NOTIFY, then thomas@calheat.com), DUTY_LEAD_PHONE (Wei's WhatsApp number, for her reminders), DUTY_EMAILS_ON and DUTY_LEAD_EMAIL (see
+//   duty-reminders.mjs), DUTY_LOCK (optional), DUTY_DEV_CODES=1 testing only: returns the sign in code instead of emailing it.
 import { randomBytes, randomInt } from "node:crypto";
 import { sha, normEmail, json, err, safeEq, sendEmail } from "../voting-core.mjs";
-import { SEATS, LEAD, CLUB_TEAMS, throwOff, sorted, leadGames, finals, conflict, effective } from "../duty-core.mjs";
+import { SEATS, LEAD, CLUB_TEAMS, throwOff, leadGames, finals, conflict, effective, normPhone, samePerson, shifts } from "../duty-core.mjs";
+import { store, games, groupOf, teamName, update, seatsOf, profile, line, mine, mailText, SITE, waReminders } from "../duty-shared.mjs";
 
 const CODE_TTL = 10 * 60 * 1000, SESSION_TTL = 60 * 24 * 3600 * 1000;
 const EMAIL_RE = /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/;
-const store = () => getStore({ name: "calcup-duty", consistency: "strong" });
 const lockAt = () => { const t = Date.parse(process.env.DUTY_LOCK || ""); return isFinite(t) ? t : Date.parse("2027-01-27T18:00:00-08:00"); };
+// From this moment the page shows the volunteers' names to everyone, like the game schedule once the site is live.
+const namesAt = () => { const t = Date.parse(process.env.DUTY_NAMES_AT || ""); return isFinite(t) ? t : Date.parse("2027-01-04T10:00:00-08:00"); };
 const clean = (s, max) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max || 60);
-const SITE = "https://calcup-2027.netlify.app";
 
-const games = () => sorted(DATA.games);
-const groupOf = () => { const o = {}; (DATA.teams || []).forEach((t) => (o[t.id] = t.group)); return o; };
 const cleanTeams = (a) => (Array.isArray(a) ? a : []).filter((t, i, x) => CLUB_TEAMS[t] && x.indexOf(t) === i);
-function teamName(id) { const t = (DATA.teams || []).find((x) => x.id === id); return t ? t.name : /^tbd-/.test(id || "") ? "TBD " + id.slice(4).toUpperCase() : id || "TBD"; }
-
-// Read, change, write with a version check, so two people tapping the same seat cannot both get it.
-async function update(st, key, fn) {
-  for (let i = 0; i < 6; i++) {
-    const cur = await st.getWithMetadata(key, { type: "json" });
-    const res = fn(cur ? cur.data : null);
-    if (res.error) return res;
-    const w = await st.setJSON(key, res.value, cur && cur.etag ? { onlyIfMatch: cur.etag } : { onlyIfNew: true });
-    if (!w || w.modified !== false) return res;
-  }
-  return { error: [409, "busy", "Too many changes at once. Try again."] };
-}
-const seatsOf = async (st) => (await st.get("seats", { type: "json" })) || {};
-const profile = async (st, email) => (await st.get("person/" + sha(email), { type: "json" })) || { email, name: "", teams: [], trained: false };
 
 async function session(req, st) {
   const h = req.headers.get("authorization") || "", tok = h.startsWith("Bearer ") ? h.slice(7).trim() : "";
@@ -60,32 +46,24 @@ async function session(req, st) {
 }
 
 function sheet(stored, me) {
-  const eff = effective(games(), stored), g0 = groupOf(), fin = finals(games());
+  const pub = Date.now() >= namesAt(), eff = effective(games(), stored), g0 = groupOf(), fin = finals(games());
   let open = 0;
   const list = games().map((g) => {
     const seats = {};
     Object.keys(SEATS).forEach((s) => {
       const v = eff[g.no + "-" + s]; if (!v) open++;
-      seats[s] = v ? { taken: true, name: me || v.lead ? v.name : "", lead: !!v.lead, mine: !!(me && v.email && v.email === me.email) } : { taken: false };
+      seats[s] = v ? { taken: true, name: me || pub || v.lead ? v.name : "", lead: !!v.lead, mine: !!(me && v.email && v.email === me.email) } : { taken: false };
     });
     const t = throwOff(g);
     return { no: g.no, day: g.day, time: g.time, at: t, division: g.division, teamA: g.teamA, teamB: g.teamB, nameA: teamName(g.teamA), nameB: teamName(g.teamB), final: fin.indexOf(g.no) >= 0,
       seats, conflict: me ? conflict(games(), g.no, me.teams || [], g0) : "" };
   });
   return { ok: true, games: list, open, total: list.length * Object.keys(SEATS).length, lock: lockAt(), locked: Date.now() >= lockAt(), clubTeams: CLUB_TEAMS, seatNames: SEATS,
-    me: me ? { email: me.email, name: me.name, teams: me.teams, trained: !!me.trained } : null };
+    me: me ? { email: me.email, name: me.name, teams: me.teams, trained: !!me.trained, phone: me.phone || "" } : null };
 }
-const line = (no, seat) => { const g = games().find((x) => x.no === no); return g.day + " " + g.time + ", game " + no + ", " + teamName(g.teamA) + " v " + teamName(g.teamB) + ": " + SEATS[seat]; };
-function mine(stored, email) {
-  const out = [];
-  games().forEach((g) => Object.keys(SEATS).forEach((s) => { const v = stored[g.no + "-" + s]; if (v && v.email === email) out.push(line(g.no, s)); }));
-  return out;
-}
-const RIGHT = "San Francisco CalHeat reserves the right to assign people to table duty, or to move them, based on their game schedule, so that every game is covered.";
-function mailText(name, spots) {
-  return "Hello " + name + ",\n\n" + (spots.length ? "Your table duty at CalCup 2027 (throw off times):\n" + spots.join("\n") : "You have no table duty at CalCup 2027 at the moment.") +
-    "\n\nPlease be at the table 15 minutes before the throw off.\n\n" + RIGHT + "\n\nSee or change your spots, and get ready for the table: " + SITE + "/duty.html\n\nCalCup 2027 organizing committee\ncalcup@calheat.com";
-}
+// Who changed what and when. Kept apart from the seats, and never a reason to refuse a change.
+async function logIt(st, e) { try { await update(st, "log", (cur) => ({ value: (cur || []).concat({ at: new Date().toISOString(), ...e }).slice(-2000) })); } catch (x) { console.warn("duty log", x && x.message); } }
+const organizer = () => process.env.DUTY_NOTIFY || process.env.ROSTER_NOTIFY || "thomas@calheat.com";
 
 export default async (req) => {
   const op = new URL(req.url).searchParams.get("op") || "", st = store();
@@ -97,8 +75,14 @@ export default async (req) => {
 
     if (op === "sheet" && req.method === "GET") return json(sheet(await seatsOf(st), me));
 
-    if (op === "export" || op === "written") {
+    if (op === "export" || op === "written" || op === "members") {
       if (!safeEq(req.headers.get("x-sync-token"), process.env.VOTE_SYNC_TOKEN)) return err(401, "unauthorized");
+      if (op === "members") {
+        const list = ((body && body.members) || []).slice(0, 500).map((m) => ({ name: clean(m && m.name), email: EMAIL_RE.test(normEmail(m && m.email)) ? normEmail(m.email).slice(0, 80) : "", phone: normPhone(m && m.phone) })).filter((m) => m.name.length > 2);
+        if (!list.length) return err(400, "empty", "No name in the club list, the previous one is kept.");
+        await st.setJSON("members", { at: new Date().toISOString(), list });
+        return json({ ok: true, members: list.length });
+      }
       if (op === "written") {
         const add = {};
         Object.entries((body && body.written) || {}).forEach(([k, v]) => { if (/^\d{1,3}-(tk|sk)$/.test(k)) add[k] = clean(v); });
@@ -141,26 +125,34 @@ export default async (req) => {
       return json({ ok: true, token: tok });
     }
 
-    if (["admin", "assign", "clear", "restore"].indexOf(op) >= 0) {
+    if (["admin", "assign", "clear", "restore", "wa"].indexOf(op) >= 0) {
       if (!safeEq(req.headers.get("x-admin-token"), process.env.VOTE_ADMIN_TOKEN)) return err(401, "unauthorized");
+      if (op === "wa") {
+        const id = String((body && body.id) || "").slice(0, 200); if (req.method !== "POST" || !id) return err(400, "bad_id", "Unknown reminder.");
+        await update(st, "wa", (cur) => { const v = { ...(cur || {}) }; if (body.undo) delete v[id]; else v[id] = { at: new Date().toISOString(), by: clean(body.who, 40) }; return { value: v }; });
+        return json({ ok: true });
+      }
       if (op !== "admin") {
         const no = Number(body && body.no), seat = body && body.seat;
         if (req.method !== "POST" || !games().some((g) => g.no === no) || !SEATS[seat]) return err(400, "bad_seat", "Unknown game or seat.");
         const k = no + "-" + seat;
         let rec = null;
         if (op === "assign") {
-          const name = clean(body.name), email = normEmail(body.email).slice(0, 80);
+          const name = clean(body.name), email = normEmail(body.email).slice(0, 80), phone = normPhone(body.phone);
           if (name.length < 3) return err(400, "name_required", "Enter the person's name.");
           if (email && !EMAIL_RE.test(email)) return err(400, "bad_email", "This email address does not look right.");
+          if (body.phone && !phone) return err(400, "bad_phone", "This WhatsApp number does not look right. Outside the US, start with + and the country code.");
           const p = email ? await profile(st, email) : null;
-          rec = { name, email, teams: body.teams ? cleanTeams(body.teams) : (p && p.teams) || [], trained: !!(p && p.trained), by: "organizers", at: new Date().toISOString() };
+          rec = { name, email, phone, teams: body.teams ? cleanTeams(body.teams) : (p && p.teams) || [], trained: !!(p && p.trained), by: "organizers", at: new Date().toISOString() };
         }
+        let was = null;
         const res = await update(st, "seats", (cur) => {
-          const v = { ...(cur || {}) };
+          const v = { ...(cur || {}) }; was = effective(games(), v)[k];
           if (op === "restore") delete v[k]; else v[k] = rec || { open: true };
           return { value: v };
         });
         if (res.error) return err(...res.error);
+        await logIt(st, { act: op, no, seat, who: op === "assign" ? rec.name : op === "restore" ? LEAD.name : "", was: was ? was.name : "", by: "Organizer" + (clean(body.who, 40) ? ": " + clean(body.who, 40) : "") });
         let mailed = null;
         if (rec && rec.email && body.notify) mailed = (await sendEmail(rec.email, "Your table duty at CalCup 2027", mailText(rec.name, mine(res.value, rec.email)))).ok;
         return json({ ok: true, mailed });
@@ -169,11 +161,24 @@ export default async (req) => {
       out.games.forEach((g) => Object.keys(SEATS).forEach((x) => {
         const v = eff[g.no + "-" + x], c = v && (v.teams || []).length ? conflict(games(), g.no, v.teams, g0) : "";
         const twice = v && x === "sk" && eff[g.no + "-tk"] && eff[g.no + "-tk"].name === v.name;
-        g.seats[x] = v ? { taken: true, name: v.name, email: v.email || "", teams: v.teams || [], trained: !!v.trained, lead: !!v.lead, by: v.by || "", at: v.at || "", conflict: twice ? "twice" : c } : { taken: false };
+        g.seats[x] = v ? { taken: true, name: v.name, email: v.email || "", phone: v.phone || "", teams: v.teams || [], trained: !!v.trained, lead: !!v.lead, by: v.by || "", at: v.at || "", conflict: twice ? "twice" : c } : { taken: false };
         g.seats[x].pattern = x === LEAD.seat && lead.has(g.no); // Wei's seat in the default pattern
       }));
       const ids = (await st.get("people", { type: "json" })) || [];
-      out.people = (await Promise.all(ids.map((e) => profile(st, e)))).map((p) => ({ ...p, spots: mine(stored, p.email).length })).sort((a, b) => a.name.localeCompare(b.name));
+      const club = (await st.get("members", { type: "json" })) || { at: null, list: [] }, az = (a, b) => a.name.localeCompare(b.name);
+      const held = Object.values(eff).filter((v) => v && !v.lead), spots = (p) => held.filter((v) => samePerson(v, p)).length;
+      out.people = (await Promise.all(ids.map((e) => profile(st, e)))).map((p) => ({ ...p, phone: p.phone || "", spots: mine(stored, p.email).length, club: club.list.length ? club.list.some((m) => samePerson(m, p)) : null })).sort(az);
+      out.games.forEach((g) => Object.keys(SEATS).forEach((x) => { const v = g.seats[x], p = v.email && out.people.find((q) => q.email === v.email); if (p && p.phone) v.phone = p.phone; }));
+      // club members without a spot, with the contact they gave at sign in, or else the one on the club list
+      out.club = { at: club.at, total: club.list.length, waiting: club.list.filter((m) => !samePerson(m, LEAD) && !spots(m)).map((m) => { const p = out.people.find((q) => samePerson(q, m)) || {}; return { name: m.name, email: p.email || m.email, phone: p.phone || m.phone, signedIn: !!p.email }; }).sort(az) };
+      out.log = ((await st.get("log", { type: "json" })) || []).slice(-300).reverse();
+      out.reminders = process.env.DUTY_EMAILS_ON === "1";
+      // WhatsApp reminders: 60 and 15 minutes before each shift, ready for the organizer to send.
+      const leadPhone = normPhone(process.env.DUTY_LEAD_PHONE || ""), effA = {};
+      out.games.forEach((g) => Object.keys(SEATS).forEach((x) => { const v = g.seats[x]; if (v.taken) effA[g.no + "-" + x] = { name: v.name, email: v.email, lead: v.lead, phone: v.lead ? leadPhone : v.phone }; }));
+      const waSent = (await st.get("wa", { type: "json" })) || {};
+      out.wa = waReminders(games(), effA).map((r) => ({ ...r, sent: waSent[r.id] || null }));
+      out.waMissing = [...new Set(shifts(games(), effA).filter((sh) => !sh.phone).map((sh) => sh.name))].sort();
       return json(out);
     }
 
@@ -182,19 +187,23 @@ export default async (req) => {
     if (op === "me" && req.method === "PUT") {
       const name = clean(body && body.name);
       if (!/^\S+\s+\S+/.test(name)) return err(400, "name_required", "Enter your first and last name.");
-      const p = { email: s.email, name, teams: cleanTeams(body.teams), trained: !!body.trained, at: new Date().toISOString() };
+      const phone = normPhone(body.phone);
+      if (!phone) return err(400, "phone_required", "Enter your WhatsApp number. It is used only for table duty reminders during the tournament. Outside the US, start with + and the country code.");
+      const p = { email: s.email, name, phone, teams: cleanTeams(body.teams), trained: !!body.trained, at: new Date().toISOString() };
       await st.setJSON("person/" + sha(s.email), p);
       const r1 = await update(st, "people", (cur) => ({ value: (cur || []).indexOf(s.email) >= 0 ? cur : (cur || []).concat(s.email) }));
       if (r1.error) return err(...r1.error);
       // the name, teams and course shown on seats already taken follow the profile
       const r2 = await update(st, "seats", (cur) => { const v = { ...(cur || {}) }; Object.keys(v).forEach((k) => { if (v[k].email === s.email) v[k] = { ...v[k], name, teams: p.teams, trained: p.trained }; }); return { value: v }; });
       if (r2.error) return err(...r2.error);
+      if (me.name && me.name !== name) await logIt(st, { act: "name", who: name, was: me.name, by: name, email: s.email });
       return json(sheet(r2.value, p));
     }
     if ((op === "take" || op === "release") && req.method === "POST") {
       const no = Number(body && body.no), seat = body && body.seat, g = games().find((x) => x.no === no);
       if (!g || !SEATS[seat]) return err(400, "bad_seat", "Unknown game or seat.");
       if (!me.name) return err(400, "name_required", "Enter your name first.");
+      if (op === "take" && !me.phone) return err(400, "phone_required", "Add your WhatsApp number first.");
       const k = no + "-" + seat, t = throwOff(g);
       if (t && Date.now() >= t) return err(409, "started", "This game has started.");
       const res = await update(st, "seats", (cur) => {
@@ -213,6 +222,8 @@ export default async (req) => {
         return { value: v };
       });
       if (res.error) return err(...res.error);
+      await logIt(st, { act: op, no, seat, who: op === "take" ? me.name : "", was: op === "release" ? me.name : "", by: me.name, email: me.email });
+      if (op === "release") await sendEmail(organizer(), "Table duty: " + me.name + " released game " + no, me.name + " (" + me.email + (me.phone ? ", " + me.phone : "") + ") released this spot:\n" + line(no, seat) + "\n\nIt is open again on the table duty page. Organizer page: " + SITE + "/duty-admin.html").catch(() => null);
       const m = await sendEmail(me.email, op === "take" ? "Your table duty at CalCup 2027" : "Table duty spot released", mailText(me.name, mine(res.value, me.email))).catch(() => ({ ok: false }));
       return json({ ...sheet(res.value, me), mailed: m.ok });
     }
