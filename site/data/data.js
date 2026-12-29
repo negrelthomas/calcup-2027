@@ -1699,7 +1699,7 @@ window.CALCUP = {
       "logo": "https://vibrantniche.com/wp-content/uploads/2024/03/VN_nameplate_wideWHTborder_360.png",
       "website": "https://vibrantniche.com",
       "email": "office@vibrantniche.com",
-      "address": "505 Seaport Court, Suite 103, Redwood City, CA 94063",
+      "address": "400 Seaport Court, Suite 205, Redwood City, CA 94063",
       "phone": "(650) 260-4655"
     },
     "team": [

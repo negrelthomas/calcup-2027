@@ -3,7 +3,7 @@
 import { DATA } from "./duty-games.mjs";
 import { getStore } from "@netlify/blobs";
 import { sha } from "./voting-core.mjs";
-import { SEATS, sorted, shifts } from "./duty-core.mjs";
+import { SEATS, sorted, shifts, thanksGames } from "./duty-core.mjs";
 
 export const SITE = "https://calcup-2027.netlify.app";
 export const store = () => getStore({ name: "calcup-duty", consistency: "strong" });
@@ -31,6 +31,9 @@ export function mine(stored, email) {
   games().forEach((g) => Object.keys(SEATS).forEach((s) => { const v = stored[g.no + "-" + s]; if (v && v.email && v.email === email) out.push(line(g.no, s)); }));
   return out;
 }
+// Early games (first two of Saturday and Sunday) this person holds: one T-shirt and one drink voucher for each.
+export const thanksCount = (stored, email) => thanksGames(games()).filter((no) => Object.keys(SEATS).some((s) => { const v = stored[no + "-" + s]; return v && v.email && v.email === email; })).length;
+export const thanksText = (n) => "Thank you for taking " + (n > 1 ? n + " early games" : "an early game") + ": you will receive " + (n > 1 ? n + " free CalCup T-shirts (your size, from what is available) and " + n + " free drink vouchers" : "a free CalCup T-shirt (your size, from what is available) and a free drink voucher") + ".";
 // When to come to the table: not 15 minutes early, the next teams warm up and the table area gets crowded.
 export const TUTORIAL = "https://youtu.be/CsHMnPkzSvs", TABLE_SHEET = SITE + "/assets/docs/CalCup_2027_At_the_table.pdf", SCORING_GUIDE = SITE + "/assets/docs/CalCup_2027_Live_scoring_how_to.pdf";
 export const ARRIVE = "Please come to the scoring table when the game before yours shows 5 minutes left on the game clock, not earlier, so the table area does not get crowded. For the first game of a day, come 10 minutes before the throw off.";
@@ -38,9 +41,9 @@ export const PREP = "Before your first game, please watch the 6 minute tutorial 
 export const firstOfDay = (no) => { const G = games(), g = G.find((x) => x.no === no); return !!g && G.filter((x) => x.day === g.day)[0].no === no; };
 export const RIGHT = "San Francisco CalHeat reserves the right to assign people to table duty, or to move them, based on their game schedule, so that every game is covered.";
 export const SIGN = "\n\nCalCup 2027 organizing committee\ncalcup@calheat.com";
-export function mailText(name, spots) {
+export function mailText(name, spots, thanks) {
   return "Hello " + name + ",\n\n" + (spots.length ? "Your table duty at CalCup 2027 (throw off times):\n" + spots.join("\n") : "You have no table duty at CalCup 2027 at the moment.") +
-    "\n\n" + ARRIVE + "\n\n" + PREP + "\n\n" + RIGHT + "\n\nSee or change your spots, and get ready for the table: " + SITE + "/duty.html" + SIGN;
+    (thanks ? "\n\n" + thanksText(thanks) : "") + "\n\n" + ARRIVE + "\n\n" + PREP + "\n\n" + RIGHT + "\n\nSee or change your spots, and get ready for the table: " + SITE + "/duty.html" + SIGN;
 }
 
 // WhatsApp reminders the organizers send from their own phone: prepared 60 and 15 minutes before the

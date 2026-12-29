@@ -26,8 +26,8 @@
 //   duty-reminders.mjs), DUTY_LOCK (optional), DUTY_DEV_CODES=1 testing only: returns the sign in code instead of emailing it.
 import { randomBytes, randomInt } from "node:crypto";
 import { sha, normEmail, json, err, safeEq, sendEmail } from "../voting-core.mjs";
-import { SEATS, LEAD, CLUB_TEAMS, throwOff, leadGames, finals, conflict, effective, normPhone, samePerson, shifts } from "../duty-core.mjs";
-import { store, games, groupOf, teamName, update, seatsOf, profile, line, mine, mailText, SITE, waReminders } from "../duty-shared.mjs";
+import { SEATS, LEAD, CLUB_TEAMS, throwOff, leadGames, thanksGames, finals, conflict, BLOCKED, effective, normPhone, samePerson, shifts } from "../duty-core.mjs";
+import { store, games, groupOf, teamName, update, seatsOf, profile, line, mine, mailText, thanksCount, SITE, waReminders } from "../duty-shared.mjs";
 
 const CODE_TTL = 10 * 60 * 1000, SESSION_TTL = 60 * 24 * 3600 * 1000;
 const EMAIL_RE = /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/;
@@ -46,7 +46,7 @@ async function session(req, st) {
 }
 
 function sheet(stored, me) {
-  const pub = Date.now() >= namesAt(), eff = effective(games(), stored), g0 = groupOf(), fin = finals(games());
+  const pub = Date.now() >= namesAt(), eff = effective(games(), stored), g0 = groupOf(), fin = finals(games()), thanks = thanksGames(games());
   let open = 0;
   const list = games().map((g) => {
     const seats = {};
@@ -55,7 +55,7 @@ function sheet(stored, me) {
       seats[s] = v ? { taken: true, name: me || pub || v.lead ? v.name : "", lead: !!v.lead, mine: !!(me && v.email && v.email === me.email) } : { taken: false };
     });
     const t = throwOff(g);
-    return { no: g.no, day: g.day, time: g.time, at: t, division: g.division, teamA: g.teamA, teamB: g.teamB, nameA: teamName(g.teamA), nameB: teamName(g.teamB), final: fin.indexOf(g.no) >= 0,
+    return { no: g.no, day: g.day, time: g.time, at: t, division: g.division, teamA: g.teamA, teamB: g.teamB, nameA: teamName(g.teamA), nameB: teamName(g.teamB), final: fin.indexOf(g.no) >= 0, thanks: thanks.indexOf(g.no) >= 0,
       seats, conflict: me ? conflict(games(), g.no, me.teams || [], g0) : "" };
   });
   return { ok: true, games: list, open, total: list.length * Object.keys(SEATS).length, lock: lockAt(), locked: Date.now() >= lockAt(), clubTeams: CLUB_TEAMS, seatNames: SEATS,
@@ -154,7 +154,7 @@ export default async (req) => {
         if (res.error) return err(...res.error);
         await logIt(st, { act: op, no, seat, who: op === "assign" ? rec.name : op === "restore" ? LEAD.name : "", was: was ? was.name : "", by: "Organizer" + (clean(body.who, 40) ? ": " + clean(body.who, 40) : "") });
         let mailed = null;
-        if (rec && rec.email && body.notify) mailed = (await sendEmail(rec.email, "Your table duty at CalCup 2027", mailText(rec.name, mine(res.value, rec.email)))).ok;
+        if (rec && rec.email && body.notify) mailed = (await sendEmail(rec.email, "Your table duty at CalCup 2027", mailText(rec.name, mine(res.value, rec.email), thanksCount(res.value, rec.email)))).ok;
         return json({ ok: true, mailed });
       }
       const stored = await seatsOf(st), eff = effective(games(), stored), g0 = groupOf(), lead = new Set(leadGames(games())), out = sheet(stored, null);
@@ -210,7 +210,8 @@ export default async (req) => {
         const v = { ...(cur || {}) }, eff = effective(games(), v);
         if (op === "take") {
           if (eff[k]) return { error: [409, "taken", eff[k].email === me.email ? "This spot is already yours." : "Someone just took this spot. Pick another one."] };
-          if (conflict(games(), no, me.teams, groupOf()) === "plays") return { error: [409, "plays", "Your team plays this game."] };
+          const why = conflict(games(), no, me.teams, groupOf());
+          if (BLOCKED[why]) return { error: [409, why, BLOCKED[why]] };
           const other = eff[no + "-" + (seat === "tk" ? "sk" : "tk")];
           if (other && other.email === me.email) return { error: [409, "both", "You already have the other seat for this game."] };
           v[k] = { name: me.name, email: me.email, teams: me.teams, trained: !!me.trained, by: "self", at: new Date().toISOString() };
@@ -224,7 +225,7 @@ export default async (req) => {
       if (res.error) return err(...res.error);
       await logIt(st, { act: op, no, seat, who: op === "take" ? me.name : "", was: op === "release" ? me.name : "", by: me.name, email: me.email });
       if (op === "release") await sendEmail(organizer(), "Table duty: " + me.name + " released game " + no, me.name + " (" + me.email + (me.phone ? ", " + me.phone : "") + ") released this spot:\n" + line(no, seat) + "\n\nIt is open again on the table duty page. Organizer page: " + SITE + "/duty-admin.html").catch(() => null);
-      const m = await sendEmail(me.email, op === "take" ? "Your table duty at CalCup 2027" : "Table duty spot released", mailText(me.name, mine(res.value, me.email))).catch(() => ({ ok: false }));
+      const m = await sendEmail(me.email, op === "take" ? "Your table duty at CalCup 2027" : "Table duty spot released", mailText(me.name, mine(res.value, me.email), thanksCount(res.value, me.email))).catch(() => ({ ok: false }));
       return json({ ...sheet(res.value, me), mailed: m.ok });
     }
     return err(404, "unknown_op");

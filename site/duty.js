@@ -46,12 +46,17 @@
   function shown() { return D.games.filter(function (g) { return g.day === day && (!onlyOpen || !g.seats.tk.taken || !g.seats.sk.taken); }); }
   function gameHead(g) {
     return '<div class="dt-g"><span class="dt-t">' + esc(g.time) + '<small>Game ' + g.no + '</small></span><span class="dt-m"><span>' + logo(g.teamA) + esc(g.nameA) + '</span><span>' + logo(g.teamB) + esc(g.nameB) + '</span></span>' +
-      '<span class="pill ' + (g.final ? 'vt-part' : 'up') + '">' + (g.division === "W" ? "Women" : "Men") + (g.final ? " final" : "") + '</span></div>';
+      '<span class="pill ' + (g.final ? 'vt-part' : 'up') + '">' + (g.division === "W" ? "Women" : "Men") + (g.final ? " final" : "") + '</span>' + (g.thanks ? '<span class="pill dt-gift">Free T-shirt + drink</span>' : '') + '</div>';
   }
 
   /* ---------- volunteers ---------- */
   function rightHTML() {
     return '<div class="dt-right"><i class="ti ti-info-circle"></i><p><b>San Francisco CalHeat reserves the right to assign people to table duty, or to move them, based on their game schedule, so that every game is covered.</b> Taking a spot early lets you choose the one that suits you.</p></div>';
+  }
+  // Early games: the first two of Saturday and Sunday (flagged by the server, from the schedule).
+  function thanksHTML() {
+    var t = D.games.filter(function (g) { return g.thanks; }); if (!t.length) return "";
+    return '<div class="dt-right dt-thanks"><i class="ti ti-heart-handshake"></i><p><b>Free CalCup T-shirt and drink for the early games.</b> Take a spot in one of the first two games on Saturday or Sunday and receive a T-shirt (your size, from what is available) and a drink voucher for each game. Two games in a row: two T-shirts and two drinks.</p></div>';
   }
   function readyHTML() {
     return '<details class="rs-sec dt-ready"' + (D.me && D.me.trained ? "" : " open") + '><summary>Get ready for the table</summary><div class="dt-cards">' +
@@ -67,11 +72,13 @@
     if (v.taken) return '<div class="dt-seat taken">' + inn + '<b>' + esc(v.name || "Taken") + '</b></div>';
     if (past) return '<div class="dt-seat taken">' + inn + '<b>Closed</b></div>';
     if (g.conflict === "plays") return '<div class="dt-seat taken">' + inn + '<b>You play</b></div>';
+    if (g.conflict === "next") return '<div class="dt-seat taken">' + inn + '<b>You play next</b></div>';
     if (g.seats[s === "tk" ? "sk" : "tk"].mine) return '<div class="dt-seat taken">' + inn + '<b>Open</b></div>';
     return '<div class="dt-seat open">' + inn + '<button type="button" class="btn btn-ok rs-sm" data-take="' + g.no + '-' + s + '" aria-label="Take ' + SHORT[s] + ', game ' + g.no + '">Take it</button></div>';
   }
   function hint(g) {
-    if (g.conflict === "next") return '<p class="dt-hint"><i class="ti ti-clock"></i> Your team plays the next game.</p>';
+    var m = { before: "Your team plays the game just before.", beforemaybe: "Your team may play the game just before, depending on Saturday&rsquo;s results.", nextmaybe: "Your team may play the next game, depending on Saturday&rsquo;s results. If so, we will move you." }[g.conflict];
+    if (m) return '<p class="dt-hint"><i class="ti ti-clock"></i> ' + m + '</p>';
     if (g.conflict === "maybe") return '<p class="dt-hint"><i class="ti ti-alert-triangle"></i> Your team may play this game, depending on Saturday&rsquo;s results. If so, we will move you.</p>';
     return "";
   }
@@ -84,15 +91,16 @@
     if (!m.name || !m.phone || editing) return '<form class="card vt-card" id="f-me"><h3><i class="ti ti-users"></i> About you</h3><label for="dt-name">First and last name</label><div class="vt-row"><input id="dt-name" autocomplete="name" maxlength="60" value="' + esc(m.name) + '" required></div>' +
       '<label for="dt-tel">WhatsApp number</label><div class="vt-row"><input id="dt-tel" type="tel" autocomplete="tel" maxlength="24" placeholder="415 555 0100, or +33 6 12 34 56 78" value="' + esc(m.phone) + '" required></div>' +
       '<p class="rs-small muted">Used only to send you WhatsApp reminders of your table duty during the tournament. Your number is seen by the organizers only, never on the site, and is not used for anything else. <a href="privacy.html">Privacy</a></p>' +
-      '<p class="dt-lab">I play for or coach</p><div class="dt-cks">' + teamsBoxes(m.teams) + '</div><p class="rs-small muted">Leave empty if you do not play or coach at CalCup. Games of your team are blocked for you.</p>' +
+      '<p class="dt-lab">I play for or coach</p><div class="dt-cks">' + teamsBoxes(m.teams) + '</div><p class="rs-small muted">Leave empty if you do not play or coach at CalCup. Your team&rsquo;s games, and the game just before each of them, are blocked for you.</p>' +
       '<label class="dt-ck"><input type="checkbox" id="dt-tr"' + (m.trained ? " checked" : "") + '> I completed the USATH timekeeper and scorekeeper course</label><div class="rs-actions"><button class="btn btn-ok" type="submit">Save</button>' + (m.name && m.phone ? '<button class="btn btn-red" type="button" id="dt-cancel">Cancel</button>' : '') + '</div><p class="vt-msg" id="dt-mmsg" aria-live="polite"></p></form>';
     var mine = []; D.games.forEach(function (g) { ["tk", "sk"].forEach(function (s) { if (g.seats[s].mine) mine.push('<li><b>' + esc(g.day + " " + g.time) + '</b> ' + esc(g.nameA + " v " + g.nameB) + ', ' + SHORT[s].toLowerCase() + '</li>'); }); });
+    var gifts = D.games.filter(function (g) { return g.thanks && (g.seats.tk.mine || g.seats.sk.mine); }).length;
     return '<div class="card vt-card dt-me"><div class="vt-bar"><span><b>' + esc(m.name) + '</b>' + (m.teams.length ? ' <span class="muted">' + esc(m.teams.map(function (t) { return D.clubTeams[t]; }).join(", ")) + '</span>' : '') + (m.trained ? ' <span class="pill vt-ok">USATH course done</span>' : '') + '</span><span><button type="button" class="vt-link" id="dt-edit">Edit</button> <button type="button" class="vt-link" id="dt-out"><i class="ti ti-logout"></i> Sign out</button></span></div>' +
-      (mine.length ? '<p class="dt-lab">Your spots</p><ul class="dt-mine">' + mine.join("") + '</ul>' + (D.locked ? '<p class="rs-small muted">Spots can no longer be released here. Write to calcup@calheat.com if something comes up.</p>' : '') : '<p class="muted" style="margin:0">No spot yet. Pick one below.</p>') + '</div>';
+      (mine.length ? '<p class="dt-lab">Your spots</p><ul class="dt-mine">' + mine.join("") + '</ul>' + (gifts ? '<p class="dt-gifts"><i class="ti ti-heart-handshake"></i> Thank you for the early start: ' + gifts + (gifts > 1 ? ' free T-shirts and ' + gifts + ' drink vouchers' : ' free T-shirt and 1 drink voucher') + ' for you.</p>' : '') + (D.locked ? '<p class="rs-small muted">Spots can no longer be released here. Write to calcup@calheat.com if something comes up.</p>' : '') : '<p class="muted" style="margin:0">No spot yet. Pick one below.</p>') + '</div>';
   }
   function render() {
     var pct = Math.round(100 * (D.total - D.open) / D.total);
-    root.innerHTML = '<div class="dt-prog"><span><b>' + D.open + '</b> of ' + D.total + ' spots still open</span><i><em style="width:' + pct + '%"></em></i></div>' + rightHTML() +
+    root.innerHTML = '<div class="dt-prog"><span><b>' + D.open + '</b> of ' + D.total + ' spots still open</span><i><em style="width:' + pct + '%"></em></i></div>' + rightHTML() + thanksHTML() +
       (D.me ? meHTML() : signHTML()) + readyHTML() + flashHTML() + tabs() + '<h2 class="dt-day">' + DAYS[day] + '</h2><div class="dt-list">' +
       (shown().map(function (g) { return '<div class="dt-row">' + gameHead(g) + '<div class="dt-seats">' + seatHTML(g, "tk") + seatHTML(g, "sk") + '</div>' + hint(g) + '</div>'; }).join("") || '<p class="muted">No open spot on this day.</p>') + '</div>' +
       '<p class="rs-small muted">Times are throw off times. Wei Wang, USATH certified, is the scorekeeper for most games.</p>';
@@ -136,7 +144,8 @@
   }
 
   /* ---------- organizers ---------- */
-  var WARN = { plays: "Their team plays this game", twice: "Same person on both seats", maybe: "Their team may play this game", next: "Their team plays next" };
+  var WARN = { plays: "Their team plays this game", twice: "Same person on both seats", maybe: "Their team may play this game", next: "Their team plays next", nextmaybe: "Their team may play next", before: "Their team plays just before", beforemaybe: "Their team may play just before" };
+  function serious(c) { return c === "plays" || c === "next" || c === "twice"; }
   function adminLogin(m) {
     root.innerHTML = '<div class="card vt-card vt-signin"><h3><i class="ti ti-lock"></i> Organizer sign in</h3><form id="f-adm" class="vt-form"><label for="dt-who">Your name (recorded with each change you make)</label><div class="vt-row"><input id="dt-who" autocomplete="name" maxlength="40" value="' + esc(get(WHO) || "") + '" required></div>' +
       (get(ADM, true) ? '<div class="vt-row"><button class="btn btn-ok" type="submit">Open</button></div>' : '<label for="dt-adm">Organizer token (same as the voting admin page)</label><div class="vt-row"><input id="dt-adm" type="password" autocomplete="current-password" required><button class="btn btn-ok" type="submit">Open</button></div>') + '</form><p class="vt-msg bad">' + esc(m || "") + '</p></div>';
@@ -194,7 +203,7 @@
   }
   function aSeat(g, s) {
     var v = g.seats[s], k = g.no + "-" + s;
-    return '<button type="button" class="dt-seat dt-a ' + (v.taken ? (v.conflict === "plays" || v.conflict === "twice" ? "bad" : "taken") : "empty") + (openSeat === k ? " on" : "") + '" data-k="' + k + '"><span class="dt-role">' + SHORT[s] + '</span><b>' + esc(v.taken ? v.name : "Open") + '</b>' + (v.conflict ? '<small>' + WARN[v.conflict] + '</small>' : v.taken && v.trained ? '<small class="ok">USATH course</small>' : '') + '</button>';
+    return '<button type="button" class="dt-seat dt-a ' + (v.taken ? (serious(v.conflict) ? "bad" : "taken") : "empty") + (openSeat === k ? " on" : "") + '" data-k="' + k + '"><span class="dt-role">' + SHORT[s] + '</span><b>' + esc(v.taken ? v.name : "Open") + '</b>' + (v.conflict ? '<small>' + WARN[v.conflict] + '</small>' : v.taken && v.trained ? '<small class="ok">USATH course</small>' : '') + '</button>';
   }
   function panel(g) {
     if (!openSeat || openSeat.split("-")[0] !== String(g.no)) return "";
@@ -205,7 +214,7 @@
       '<div class="rs-actions"><button class="btn btn-ok" type="submit">Assign</button>' + (v.taken ? '<button class="btn btn-red" type="button" id="as-clear">Open this seat</button>' : '') + (v.pattern && !v.lead ? '<button class="btn rs-btn2" type="button" id="as-restore">Give back to Wei Wang</button>' : '') + (v.taken && !v.lead && v.phone ? waBtn(v) : '') + '</div><p class="vt-msg" id="as-msg" aria-live="polite"></p></form>';
   }
   function renderAdmin() {
-    var warn = 0; D.games.forEach(function (g) { ["tk", "sk"].forEach(function (s) { var c = g.seats[s].conflict; if (c === "plays" || c === "twice") warn++; }); });
+    var warn = 0; D.games.forEach(function (g) { ["tk", "sk"].forEach(function (s) { var c = g.seats[s].conflict; if (serious(c)) warn++; }); });
     var up = {}; each("details[data-sec]", function (d) { up[d.getAttribute("data-sec")] = d.open; });
     root.innerHTML = '<div class="vt-bar noprint dt-abar"><span><b>' + D.open + '</b> of ' + D.total + ' spots open' + (warn ? ' &middot; <b class="rs-warn">' + warn + ' conflict(s) to fix</b>' : '') + ' &middot; Email reminders <b>' + (D.reminders ? 'on' : 'off') + '</b></span><span><button type="button" class="vt-link" id="dt-print"><i class="ti ti-file-text"></i> Print check in sheet</button> <button type="button" class="vt-link" id="dt-csv"><i class="ti ti-download"></i> CSV</button> <button type="button" class="vt-link" id="dt-aout"><i class="ti ti-logout"></i> Sign out</button></span></div>' +
       '<div class="noprint">' + flashHTML() + waHTML() + tabs() + '<h2 class="dt-day">' + DAYS[day] + '</h2><div class="dt-list">' + (shown().map(function (g) { return '<div class="dt-row">' + gameHead(g) + '<div class="dt-seats">' + aSeat(g, "tk") + aSeat(g, "sk") + '</div>' + panel(g) + '</div>'; }).join("") || '<p class="muted">No open spot on this day.</p>') + '</div>' +
@@ -230,13 +239,13 @@
     }
   }
   function printHTML() {
-    return '<div class="dt-print">' + days().map(function (d) { return '<section><h2>CalCup XX table duty: ' + DAYS[d] + '</h2><table><thead><tr><th>Game</th><th>Throw off</th><th>Teams</th><th>Timekeeper</th><th>Signed in</th><th>Scorekeeper</th><th>Signed in</th></tr></thead><tbody>' + D.games.filter(function (g) { return g.day === d; }).map(function (g) { return '<tr><td>' + g.no + '</td><td>' + esc(g.time) + '</td><td>' + esc(g.nameA + " v " + g.nameB) + '</td><td>' + esc(g.seats.tk.name || "") + '</td><td></td><td>' + esc(g.seats.sk.name || "") + '</td><td></td></tr>'; }).join("") + '</tbody></table><p>Come to the table when the game before shows 5 minutes left on the game clock (first game of a day: 10 minutes before the throw off) and initial your box. San Francisco CalHeat reserves the right to assign people to table duty, or to move them, based on their game schedule.</p></section>'; }).join("") + '</div>';
+    return '<div class="dt-print">' + days().map(function (d) { return '<section><h2>CalCup XX table duty: ' + DAYS[d] + '</h2><table><thead><tr><th>Game</th><th>Throw off</th><th>Teams</th><th>Timekeeper</th><th>Signed in</th><th>Scorekeeper</th><th>Signed in</th></tr></thead><tbody>' + D.games.filter(function (g) { return g.day === d; }).map(function (g) { return '<tr><td>' + g.no + (g.thanks ? '<br><small>T-shirt + drink</small>' : '') + '</td><td>' + esc(g.time) + '</td><td>' + esc(g.nameA + " v " + g.nameB) + '</td><td>' + esc(g.seats.tk.name || "") + '</td><td></td><td>' + esc(g.seats.sk.name || "") + '</td><td></td></tr>'; }).join("") + '</tbody></table><p>Come to the table when the game before shows 5 minutes left on the game clock (first game of a day: 10 minutes before the throw off) and initial your box. San Francisco CalHeat reserves the right to assign people to table duty, or to move them, based on their game schedule.</p></section>'; }).join("") + '</div>';
   }
   function csv() {
     // a leading = + - @ would run as a formula in Excel
     var q = function (s) { s = String(s == null ? "" : s); if (/^[=+\-@]/.test(s) && !/^\+\d+$/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-    var L = [["Game", "Day", "Throw off", "Team A", "Team B", "Seat", "Name", "Email", "WhatsApp", "USATH course", "Note"].map(q).join(",")];
-    D.games.forEach(function (g) { ["tk", "sk"].forEach(function (s) { var v = g.seats[s]; L.push([g.no, g.day, g.time, g.nameA, g.nameB, SHORT[s], v.name, v.email, v.phone, v.taken ? (v.trained ? "Yes" : "No") : "", WARN[v.conflict] || ""].map(q).join(",")); }); });
+    var L = [["Game", "Day", "Throw off", "Team A", "Team B", "Seat", "Name", "Email", "WhatsApp", "USATH course", "Note", "Thank you"].map(q).join(",")];
+    D.games.forEach(function (g) { ["tk", "sk"].forEach(function (s) { var v = g.seats[s]; L.push([g.no, g.day, g.time, g.nameA, g.nameB, SHORT[s], v.name, v.email, v.phone, v.taken ? (v.trained ? "Yes" : "No") : "", WARN[v.conflict] || "", v.taken && g.thanks ? "T-shirt + drink voucher" : ""].map(q).join(",")); }); });
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + L.join("\n")], { type: "text/csv" })); a.download = "CalCup_2027_table_duty.csv"; a.click();
   }
   if (ADMIN) loadAdmin(); else load();

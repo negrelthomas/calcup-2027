@@ -24,6 +24,12 @@ export function finals(games) {
   const sun = sorted(games).filter((g) => g.group === "P");
   return sun.slice(-2).map((g) => g.no);
 }
+// Thank you for the early games (Thomas, Dec 28, 2026): the first two games of Saturday and of Sunday give each
+// volunteer one CalCup T-shirt and one drink voucher per game. Follows the schedule, not fixed game numbers.
+export const THANKS = { days: ["Sat", "Sun"], games: 2 };
+export function thanksGames(games) {
+  return THANKS.days.flatMap((d) => sorted(games).filter((g) => g.day === d).slice(0, THANKS.games).map((g) => g.no));
+}
 export function leadGames(games) {
   const byDay = {}; sorted(games).forEach((g) => (byDay[g.day] = byDay[g.day] || []).push(g.no));
   const fin = finals(games), cycle = LEAD.on + LEAD.off, out = [];
@@ -38,19 +44,25 @@ export function leadGames(games) {
   return out.sort((a, b) => a - b);
 }
 
-// What a game means for someone who plays or coaches with `teams`:
-//   plays     their team is on court: they cannot take the seat
-//   next      their team plays the next game that day
-//   maybe     playoff game whose teams depend on the results, and their team could be in it
+// What a game means for someone who plays or coaches with `teams`. The most serious one is returned:
+//   plays       their team is on court                                    blocked
+//   next        their team plays the next game that day                   blocked
+//   maybe       playoff game whose teams depend on the results, and their team could be in it   flagged
+//   nextmaybe   the same for the next game that day                       flagged
+//   before      their team plays the game just before, that day           flagged
+//   beforemaybe the same when that depends on the results                 flagged
+export const BLOCKED = { plays: "Your team plays this game.", next: "Your team plays the next game." };
 export function conflict(games, no, teams, groupOf) {
   const list = sorted(games), i = list.findIndex((g) => g.no === Number(no)); if (i < 0) return "";
-  const has = (g) => teams.indexOf(g.teamA) >= 0 || teams.indexOf(g.teamB) >= 0;
-  const could = (g) => [g.teamA, g.teamB].some((x) => { const m = /^tbd-([a-z])\d/i.exec(x || ""); return m && teams.some((t) => (groupOf[t] || "").toLowerCase() === m[1].toLowerCase()); });
-  const g = list[i], nx = list[i + 1];
+  const has = (g) => !!g && (teams.indexOf(g.teamA) >= 0 || teams.indexOf(g.teamB) >= 0);
+  const could = (g) => !!g && [g.teamA, g.teamB].some((x) => { const m = /^tbd-([a-z])\d/i.exec(x || ""); return m && teams.some((t) => (groupOf[t] || "").toLowerCase() === m[1].toLowerCase()); });
+  const g = list[i], day = (x) => (x && x.day === g.day ? x : null), nx = day(list[i + 1]), pv = day(list[i - 1]);
   if (has(g)) return "plays";
+  if (has(nx)) return "next";
   if (could(g)) return "maybe";
-  if (nx && nx.day === g.day && has(nx)) return "next";
-  return "";
+  if (could(nx)) return "nextmaybe";
+  if (has(pv)) return "before";
+  return could(pv) ? "beforemaybe" : "";
 }
 
 // Stored seats over the default pattern. A stored { open: true } means the organizers opened a seat

@@ -7,7 +7,7 @@
      false = full site back on. Nothing else to change. */
   var PREVIEW_MODE = true;
   var QUIZ_LIVE = true; // referee quiz and flashcards open while the rest of the site is in preview (practice board until the first game)
-  var LIVE_PAGES = ["refquiz.html", "handball-referee-flashcards.html", "donors.html", "concession.html", "raffle.html", "physio.html", "registered.html", "toolkit.html", "vote-admin.html", "schedule.html", "roster.html", "roster-admin.html", "duty.html", "duty-admin.html", "refquiz-admin.html", "referees.html", "history.html", "info.html", "privacy.html"];
+  var LIVE_PAGES = ["refquiz.html", "handball-referee-flashcards.html", "donors.html", "concession.html", "raffle.html", "physio.html", "registered.html", "toolkit.html", "vote-admin.html", "schedule.html", "standings.html", "roster.html", "roster-admin.html", "duty.html", "duty-admin.html", "refquiz-admin.html", "referees.html", "history.html", "info.html", "privacy.html"];
   // Live game stats (match center) stay hidden until Thomas opens them: no menu item, header button or links,
   // and live.html shows the preview gate. Set to true and add "live.html" back to LIVE_PAGES to publish.
   var STATS_PUBLIC = false;
@@ -265,11 +265,13 @@
   function tableHTML(div, grp, qualLabels) {
     qualLabels = qualLabels || [];
     var rows = (D.standings && D.standings[grp] && D.standings[grp].length) ? standingsFromExcel(grp) : computeTable(div, grp);
+    // before the first result the page shows the groups: no rank, no "plays for" label next to a team
+    var started = rows.some(function (t) { return t.P > 0; });
     var body = rows.map(function (t, i) {
-      var ql = qualLabels[i], label = ql ? (ql.t || ql) : "", champ = !!(ql && ql.c);
+      var ql = started && qualLabels[i], label = ql ? (ql.t || ql) : "", champ = !!(ql && ql.c);
       var q = champ ? ' class="qual"' : '';
       var badge = label ? '<span class="qbadge' + (champ ? '' : ' qbadge-plain') + '">&rarr; ' + label + '</span>' : '';
-      return '<tr' + q + '><td>' + (i + 1) + '</td><td class="tm"><span class="gt">' + teamLogo(t.id) + t.name + '</span>' + badge + '</td><td>' + t.P + '</td><td>' + t.W + '</td><td>' + t.D + '</td><td>' + t.L + '</td><td>' + t.GF + '</td><td>' + t.GA + '</td><td>' + (t.GF - t.GA > 0 ? "+" : "") + (t.GF - t.GA) + '</td><td class="pts">' + t.Pts + '</td></tr>';
+      return '<tr' + q + '><td>' + (started ? i + 1 : "") + '</td><td class="tm"><span class="gt">' + teamLogo(t.id) + t.name + '</span>' + badge + '</td><td>' + t.P + '</td><td>' + t.W + '</td><td>' + t.D + '</td><td>' + t.L + '</td><td>' + t.GF + '</td><td>' + t.GA + '</td><td>' + (t.GF - t.GA > 0 ? "+" : "") + (t.GF - t.GA) + '</td><td class="pts">' + t.Pts + '</td></tr>';
     }).join("");
     return '<table class="tbl"><thead><tr><th>#</th><th style="text-align:left">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr></thead><tbody>' + body + '</tbody></table>';
   }
@@ -1115,6 +1117,12 @@
     // standings
     var MEN_Q = [{t:"Championship · 1st/2nd place final",c:true},{t:"Plays 3rd/4th place",c:false},{t:"Plays 5th/6th place",c:false},{t:"Plays 7th/8th place",c:false}];
     var WOMEN_Q = [{t:"Championship · 1st/2nd place final",c:true},{t:"Championship · 1st/2nd place final",c:true},{t:"Plays 3rd/4th place",c:false},{t:"Plays 3rd/4th place",c:false}];
+    if (document.getElementById("tbl-ma") && !games.some(function (g) { return g.status === "final"; })) {
+      var _sk = document.querySelector(".hero .kicker"), _ss = document.querySelector(".hero .sub"), open8 = teams.some(function (t) { return t.id === "men-8"; });
+      if (_sk) _sk.textContent = "Round-robin groups";
+      if (_ss) _ss.style.maxWidth = "720px"; // clear of the logo
+      if (_ss) _ss.textContent = "The groups for CalCup 2027. The tables fill in from the first game on Friday, January 29." + (open8 ? " M8 is the last men\u2019s place, still open." : "");
+    }
     if (document.getElementById("tbl-ma")) set("tbl-ma", tableHTML("M", "A", MEN_Q));
     if (document.getElementById("tbl-mb")) set("tbl-mb", tableHTML("M", "B", MEN_Q));
     if (document.getElementById("tbl-w")) set("tbl-w", tableHTML("W", "W", WOMEN_Q));

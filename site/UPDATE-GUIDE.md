@@ -32,6 +32,8 @@ Other things you can just say:
 - `duty-admin.html` (organizer token): assign or move people, open a seat, see warnings when someone is on duty while their team plays, print the check in sheet, CSV.
 - Wei Wang holds the scorekeeper seat by default: three games on, one off, restarted every day, both finals covered. The rule is in `netlify/duty-core.mjs` and follows the schedule.
 - The daily GitHub Action copies the names into `data.js` (schedule and game sheets) and into empty Time Keeper and Score Keeper cells of Games Schedule. A name typed by hand in the workbook is kept there and listed in the Action log.
+- Own team: a volunteer cannot take a game their team plays, or the game just before one. The game just after, and Sunday games that depend on the results, are flagged only. Organizers can still assign anyone; a conflict shows in red on duty-admin.html. Rule: `conflict` and `BLOCKED` in `netlify/duty-core.mjs`.
+- Early games (first two of Saturday and of Sunday): one CalCup T-shirt and one drink voucher per person and per game. Shown on the page and in the confirmation email, marked on the printed check in sheet and in the CSV. Rule: `THANKS` in `netlify/duty-core.mjs`; it follows the schedule.
 - Spots can be released on the page until Wednesday, January 27, 6 PM Pacific (Netlify variable `DUTY_LOCK`).
 - Course length and video link: `COURSE_TIME` and `VIDEO_URL` at the top of `duty.js`.
 

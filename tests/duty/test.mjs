@@ -28,9 +28,17 @@ for (let n = 2; n <= 12; n++) t("finals always covered, " + n + " games", [n - 1
 eq("throw off time", new Date(C.throwOff({ day: "Fri", time: "3:50 PM" })).toISOString(), "2027-01-29T23:50:00.000Z");
 eq("noon hour", new Date(C.throwOff({ day: "Sat", time: "12:45 PM" })).toISOString(), "2027-01-30T20:45:00.000Z");
 
+// ---------- thank you for the early games ----------
+eq("early games: first two of Saturday and Sunday", C.thanksGames(G), [7, 8, 19, 20]);
+eq("early games follow the schedule", C.thanksGames([{ no: 1, day: "Fri" }, { no: 2, day: "Sat" }, { no: 3, day: "Sun" }, { no: 4, day: "Sun" }, { no: 5, day: "Sun" }]), [2, 3, 4]);
+{ const st = { "7-tk": { email: "z@z.org" }, "8-tk": { email: "z@z.org" }, "9-tk": { email: "z@z.org" } };
+  eq("two early games in a row: two T-shirts and two drinks", M.sh.thanksCount(st, "z@z.org"), 2); eq("nothing for someone else", M.sh.thanksCount(st, "y@z.org"), 0);
+  t("confirmation email names the gifts only when earned", /2 free CalCup T-shirts .* and 2 free drink vouchers/.test(M.sh.mailText("Z", [], 2)) && /a free CalCup T-shirt .* and a free drink voucher/.test(M.sh.mailText("Z", [], 1)) && !/T-shirt/.test(M.sh.mailText("Z", [], 0))); }
+
 // ---------- public sheet ----------
 let r = await call("sheet"); t("sheet is public", r.s === 200 && r.j.games.length === 24 && r.j.me === null);
 eq("48 seats, 29 open", [r.j.total, r.j.open], [48, 29]);
+eq("sheet flags the early games", r.j.games.filter((g) => g.thanks).map((g) => g.no), [7, 8, 19, 20]);
 t("Wei shown on game 1, not on game 4", seat(r.j, 1, "sk").lead && !seat(r.j, 4, "sk").taken);
 t("both finals flagged and Wei on them", [23, 24].every((n) => r.j.games.find((g) => g.no === n).final && seat(r.j, n, "sk").lead));
 
@@ -50,7 +58,10 @@ r = await call("take", { body: { no: 1, seat: "tk" } }); t("no spot without sign
 
 // ---------- game schedule rules ----------
 r = await call("sheet", { token: a }); const c = (n) => r.j.games.find((g) => g.no === n).conflict;
-eq("women's player: own games, game before, playoffs that may be hers", [c(1), c(2), c(10), c(11), c(16), c(17), c(19), c(21), c(23)], ["plays", "", "next", "plays", "next", "plays", "", "maybe", "maybe"]);
+eq("women's player: own games, next and previous games, playoffs that may be hers", [1, 2, 3, 6, 7, 10, 11, 12, 16, 17, 18, 19, 20, 21, 22, 23, 24].map(c), ["plays", "before", "", "", "", "next", "plays", "before", "next", "plays", "before", "", "nextmaybe", "maybe", "nextmaybe", "maybe", "beforemaybe"]);
+r = await call("take", { token: a, body: { no: 10, seat: "tk" } }); t("game just before hers refused", r.s === 409 && r.j.error === "next");
+{ const S = [{ no: 1, day: "Fri", teamA: "x", teamB: "y" }, { no: 2, day: "Sat", teamA: "ch-w", teamB: "z" }, { no: 3, day: "Sun", teamA: "x", teamB: "y" }]; eq("another day is never next or before", [1, 3].map((n) => C.conflict(S, n, ["ch-w"], {})), ["", ""]);
+  eq("two teams: the blocking reason wins over a flag", C.conflict([{ no: 1, day: "Sat", teamA: "ch-w", teamB: "z" }, { no: 2, day: "Sat", teamA: "x", teamB: "y" }, { no: 3, day: "Sat", teamA: "ch-blue", teamB: "z" }], 2, ["ch-w", "ch-blue"], {}), "next"); }
 r = await call("take", { token: a, body: { no: 1, seat: "tk" } }); t("own game refused", r.s === 409 && r.j.error === "plays");
 let n0 = mails.length;
 r = await call("take", { token: a, body: { no: 2, seat: "tk" } }); t("free spot taken", r.s === 200 && seat(r.j, 2, "tk").mine && r.j.open === 28);
@@ -129,6 +140,7 @@ await call("clear", { headers: adm, body: { no: 7, seat: "tk" } });
   await R.run(fake, t3 - 24 * H, send); S.set("seats", { v: JSON.stringify({ ...st, ...one(5, "organizers", "2027-01-28T23:59:00Z") }), e: "y" }); await R.run(fake, t3 - 23 * H, send);
   eq("day email sent again when that day's spots change", out.slice(1).map((m) => (m.text.match(/game \d+/g) || []).join()), ["game 3", "game 3,game 5"]);
   await R.run(fake, t3 - 1 * H, send); const soon = out.find((m) => /game 3/.test(m.sub)); t("2 hour email names the game", soon && /less than 2 hours/.test(soon.text));
+  t("every reminder email links the tutorial", out.length > 2 && out.every((m) => m.text.includes("https://youtu.be/CsHMnPkzSvs")), out.map((m) => m.sub));
   t("no dash used as punctuation in the emails", !out.some((m) => /[\u2013\u2014]/.test(m.text + m.sub)));
   if (process.env.SHOW) [out[0], out[1], soon].forEach((m) => console.log("=== " + m.sub + "\n" + m.text + "\n"));
   S.set("seats", saved); delete process.env.DUTY_EMAILS_ON; }

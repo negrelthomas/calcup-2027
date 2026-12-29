@@ -10,7 +10,7 @@
 // no email: set DUTY_LEAD_EMAIL to include her.
 import { sendEmail } from "../voting-core.mjs";
 import { SEATS, effective, throwOff } from "../duty-core.mjs";
-import { SITE, SIGN, RIGHT, ARRIVE, PREP, store, games, seatsOf, update, line } from "../duty-shared.mjs";
+import { SITE, SIGN, RIGHT, ARRIVE, PREP, TUTORIAL, store, games, seatsOf, update, line } from "../duty-shared.mjs";
 
 export const config = { schedule: "*/10 * * * *" };
 const H = 3600 * 1000, DAY = 24 * H;
@@ -24,7 +24,7 @@ export function message(stage, name, spots) {
     subject: stage === "week" ? "CalCup 2027: your table duty next week" : stage === "day" ? "CalCup 2027: your table duty tomorrow" : "CalCup 2027: your table duty, game " + spots[0].no,
     text: "Hello " + name + ",\n\n" + head + "\n" + list + "\n\n" + ARRIVE + "\n\n" +
       (stage === "week" ? "If you cannot make it, release " + (one ? "the spot" : "a spot") + " on the page below as soon as possible, so that someone else can take it. Spots can be released until Wednesday, January 27, 6:00 PM.\n\n" + PREP + "\n\nYour spots: " + SITE + "/duty.html\n\n" + RIGHT
-        : (stage === "day" ? PREP + "\n\n" : "") + "If something comes up, write to calcup@calheat.com at once so that the game stays covered.\n\n" + SITE + "/duty.html") + SIGN
+        : (stage === "day" ? PREP : "The 6 minute tutorial, if you want a last look: " + TUTORIAL) + "\n\n" + "If something comes up, write to calcup@calheat.com at once so that the game stays covered.\n\n" + SITE + "/duty.html") + SIGN
   };
 }
 
