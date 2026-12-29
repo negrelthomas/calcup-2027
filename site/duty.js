@@ -86,16 +86,18 @@
     return '<div class="card vt-card dt-sign" id="dt-sign"><h3><i class="ti ti-mail"></i> Sign in to take a spot</h3><form id="f-mail" class="vt-form"><label for="dt-mail">Your email</label><div class="vt-row"><input id="dt-mail" type="email" autocomplete="email" required><button class="btn btn-ok" type="submit">Email me a code</button></div></form>' +
       '<form id="f-code" class="vt-form" hidden><label for="dt-code">6 digit code from the email</label><div class="vt-row"><input id="dt-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required><button class="btn btn-ok" type="submit">Sign in</button></div></form><p class="vt-msg" id="dt-smsg" aria-live="polite"></p></div>';
   }
+  function needMe() { var m = D.me; return !m.name || !m.phone || !(m.teams.length || m.noTeam) || editing; }
   function meHTML() {
     var m = D.me;
-    if (!m.name || !m.phone || editing) return '<form class="card vt-card" id="f-me"><h3><i class="ti ti-users"></i> About you</h3><label for="dt-name">First and last name</label><div class="vt-row"><input id="dt-name" autocomplete="name" maxlength="60" value="' + esc(m.name) + '" required></div>' +
+    if (needMe()) return '<form class="card vt-card" id="f-me"><h3><i class="ti ti-users"></i> About you</h3><label for="dt-name">First and last name</label><div class="vt-row"><input id="dt-name" autocomplete="name" maxlength="60" value="' + esc(m.name) + '" required></div>' +
       '<label for="dt-tel">WhatsApp number</label><div class="vt-row"><input id="dt-tel" type="tel" autocomplete="tel" maxlength="24" placeholder="415 555 0100, or +33 6 12 34 56 78" value="' + esc(m.phone) + '" required></div>' +
       '<p class="rs-small muted">Used only to send you WhatsApp reminders of your table duty during the tournament. Your number is seen by the organizers only, never on the site, and is not used for anything else. <a href="privacy.html">Privacy</a></p>' +
-      '<p class="dt-lab">I play for or coach</p><div class="dt-cks">' + teamsBoxes(m.teams) + '</div><p class="rs-small muted">Leave empty if you do not play or coach at CalCup. Your team&rsquo;s games, and the game just before each of them, are blocked for you.</p>' +
-      '<label class="dt-ck"><input type="checkbox" id="dt-tr"' + (m.trained ? " checked" : "") + '> I completed the USATH timekeeper and scorekeeper course</label><div class="rs-actions"><button class="btn btn-ok" type="submit">Save</button>' + (m.name && m.phone ? '<button class="btn btn-red" type="button" id="dt-cancel">Cancel</button>' : '') + '</div><p class="vt-msg" id="dt-mmsg" aria-live="polite"></p></form>';
+      '<p class="dt-lab">I play for or coach</p><div class="dt-cks">' + teamsBoxes(m.teams) + '</div><label class="dt-ck"><input type="checkbox" id="dt-none"' + (m.noTeam ? " checked" : "") + '> I do not play for or coach a CalHeat team</label><p class="rs-small muted">Your team&rsquo;s games, and the game just before each of them, are blocked for you.</p>' +
+      '<label class="dt-ck"><input type="checkbox" id="dt-tr"' + (m.trained ? " checked" : "") + '> I completed the USATH timekeeper and scorekeeper course</label><div class="dt-right" id="dt-conf" hidden></div><div class="rs-actions" id="dt-acts"><button class="btn btn-ok" type="submit">Save</button>' + (m.name && m.phone && (m.teams.length || m.noTeam) ? '<button class="btn btn-red" type="button" id="dt-cancel">Cancel</button>' : '') + '</div><p class="vt-msg" id="dt-mmsg" aria-live="polite"></p></form>';
     var mine = []; D.games.forEach(function (g) { ["tk", "sk"].forEach(function (s) { if (g.seats[s].mine) mine.push('<li><b>' + esc(g.day + " " + g.time) + '</b> ' + esc(g.nameA + " v " + g.nameB) + ', ' + SHORT[s].toLowerCase() + '</li>'); }); });
     var gifts = D.games.filter(function (g) { return g.thanks && (g.seats.tk.mine || g.seats.sk.mine); }).length;
     return '<div class="card vt-card dt-me"><div class="vt-bar"><span><b>' + esc(m.name) + '</b>' + (m.teams.length ? ' <span class="muted">' + esc(m.teams.map(function (t) { return D.clubTeams[t]; }).join(", ")) + '</span>' : '') + (m.trained ? ' <span class="pill vt-ok">USATH course done</span>' : '') + '</span><span><button type="button" class="vt-link" id="dt-edit">Edit</button> <button type="button" class="vt-link" id="dt-out"><i class="ti ti-logout"></i> Sign out</button></span></div>' +
+      (m.roster && m.roster.length ? '<p class="rs-small">Your name is on the roster of <b>' + esc(m.roster.join(", ")) + '</b>, so its games count too. Not you? Write to calcup@calheat.com.</p>' : '') +
       (mine.length ? '<p class="dt-lab">Your spots</p><ul class="dt-mine">' + mine.join("") + '</ul>' + (gifts ? '<p class="dt-gifts"><i class="ti ti-heart-handshake"></i> Thank you for the early start: ' + gifts + (gifts > 1 ? ' free T-shirts and ' + gifts + ' drink vouchers' : ' free T-shirt and 1 drink voucher') + ' for you.</p>' : '') + (D.locked ? '<p class="rs-small muted">Spots can no longer be released here. Write to calcup@calheat.com if something comes up.</p>' : '') : '<p class="muted" style="margin:0">No spot yet. Pick one below.</p>') + '</div>';
   }
   function render() {
@@ -108,7 +110,7 @@
     if (D.me) wireMe(); else wireSign();
     each("[data-take]", function (b) { b.onclick = function () {
       if (!D.me) { $("dt-sign").scrollIntoView({ behavior: "smooth", block: "center" }); $("dt-mail").focus({ preventScroll: true }); return msg("Sign in first, then take your spot.", ""); }
-      if (!D.me.name || !D.me.phone || editing) { $("f-me").scrollIntoView({ behavior: "smooth", block: "center" }); $(D.me.name ? "dt-tel" : "dt-name").focus({ preventScroll: true }); return; }
+      if (needMe()) { $("f-me").scrollIntoView({ behavior: "smooth", block: "center" }); $(!D.me.name ? "dt-name" : !D.me.phone ? "dt-tel" : "dt-none").focus({ preventScroll: true }); return; }
       seatCall("take", b, "Taking...");
     }; });
     each("[data-rel]", function (b) { b.onclick = function () { if (b.dataset.sure) return seatCall("release", b, "Releasing..."); b.dataset.sure = 1; b.textContent = "Tap again to release"; setTimeout(function () { if (b.isConnected && !b.disabled) { delete b.dataset.sure; b.textContent = "Release"; } }, 4000); }; });
@@ -131,8 +133,19 @@
   }
   function wireMe() {
     if ($("f-me")) {
-      $("f-me").onsubmit = function (e) { e.preventDefault(); var f = this, b = f.querySelector("button[type=submit]"); busy(b, true, "Saving...");
-        api("me", { name: $("dt-name").value, phone: $("dt-tel").value, teams: pickedTeams(f), trained: $("dt-tr").checked }, "PUT").then(function (r) { busy(b, false); if (!r.ok) { $("dt-mmsg").textContent = r.message || "Not saved."; $("dt-mmsg").className = "vt-msg bad"; return; } D = r; editing = false; render(); }); };
+      // The team decides which games are blocked, so it is repeated back and confirmed before saving.
+      var said = function (m) { $("dt-mmsg").textContent = m; $("dt-mmsg").className = "vt-msg bad"; };
+      var back = function () { $("dt-conf").hidden = true; $("dt-acts").hidden = false; };
+      $("f-me").onsubmit = function (e) { e.preventDefault(); var f = this, ts = pickedTeams(f), no = $("dt-none").checked, names = ts.map(function (t) { return D.clubTeams[t]; });
+        said(""); if (!ts.length && !no) return said("Tick your team, or tick that you do not play for or coach a CalHeat team.");
+        if (D.me.name && ts.join() === D.me.teams.join() && no === !!D.me.noTeam) return save(f, f.querySelector("button[type=submit]"));
+        $("dt-conf").innerHTML = '<div><p><b>Please confirm your team</b></p><p>' + (no ? 'You do <b>not</b> play for or coach a CalHeat team at CalCup.' : 'You play for or coach <b>' + esc(names.join(" and ")) + '</b>. ' + (names.length > 1 ? "Their" : "Its") + ' games, and the game just before each of them, will be blocked for you.') + '</p><div class="rs-actions"><button type="button" class="btn btn-ok" id="dt-yes">Yes, save</button><button type="button" class="btn btn-red" id="dt-no">Change</button></div></div>';
+        $("dt-conf").hidden = false; $("dt-acts").hidden = true; $("dt-yes").onclick = function () { save(f, this); }; $("dt-no").onclick = back; $("dt-yes").focus(); };
+      var save = function (f, b) { busy(b, true, "Saving...");
+        api("me", { name: $("dt-name").value, phone: $("dt-tel").value, teams: pickedTeams(f), noTeam: $("dt-none").checked, trained: $("dt-tr").checked }, "PUT").then(function (r) { busy(b, false); if (!r.ok) { back(); return said(r.message || "Not saved."); } D = r; editing = false; render(); }); };
+      var none = $("dt-none"), box = $("f-me").querySelectorAll(".dt-cks input");
+      none.onchange = function () { back(); if (none.checked) box.forEach(function (x) { x.checked = false; }); };
+      box.forEach(function (x) { x.onchange = function () { back(); if (x.checked) none.checked = false; }; });
       if ($("dt-cancel")) $("dt-cancel").onclick = function () { editing = false; render(); };
       return;
     }

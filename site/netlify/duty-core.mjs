@@ -93,6 +93,14 @@ export function nameKey(n) {
 }
 export const samePerson = (a, b) => !!((a.email && a.email === b.email) || (nameKey(a.name) && nameKey(a.name) === nameKey(b.name)));
 
+// Teams whose submitted roster names this person (player, or official by name or email). `rosters` = { teamId: roster }.
+export function rosterTeams(rosters, p) {
+  const key = nameKey(p.name), on = (x) => { const k = nameKey((x.first || "") + " " + (x.last || "") + (x.name ? " " + x.name : "")); return (!!key && key.includes(" ") && k === key) || !!(p.email && x.email && String(x.email).trim().toLowerCase() === p.email); };
+  return Object.keys(rosters || {}).filter((id) => { const r = rosters[id] || {}; return [...(r.players || []), ...(r.officials || [])].some((x) => x && on(x)); });
+}
+// Teams that count for the game schedule: the ones the person gave and the ones their name is on.
+export const allTeams = (rosters, p) => [...new Set([...(p.teams || []), ...rosterTeams(rosters, p)])];
+
 // Shifts: one person's spots in a row on the same day (the next game in the schedule, or both seats of one
 // game) form one shift, so a WhatsApp reminder goes only before the first game of each shift. `eff` maps
 // "no-seat" to { name, email, phone, lead }. Wei is one person for all her seats.

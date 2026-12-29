@@ -26,8 +26,8 @@
 //   duty-reminders.mjs), DUTY_LOCK (optional), DUTY_DEV_CODES=1 testing only: returns the sign in code instead of emailing it.
 import { randomBytes, randomInt } from "node:crypto";
 import { sha, normEmail, json, err, safeEq, sendEmail } from "../voting-core.mjs";
-import { SEATS, LEAD, CLUB_TEAMS, throwOff, leadGames, thanksGames, finals, conflict, BLOCKED, effective, normPhone, samePerson, shifts } from "../duty-core.mjs";
-import { store, games, groupOf, teamName, update, seatsOf, profile, line, mine, mailText, thanksCount, SITE, waReminders } from "../duty-shared.mjs";
+import { SEATS, LEAD, CLUB_TEAMS, throwOff, leadGames, thanksGames, finals, conflict, BLOCKED, effective, normPhone, samePerson, rosterTeams, allTeams, shifts } from "../duty-core.mjs";
+import { store, games, groupOf, teamName, update, seatsOf, profile, line, mine, mailText, thanksCount, SITE, waReminders, rostersOf } from "../duty-shared.mjs";
 
 const CODE_TTL = 10 * 60 * 1000, SESSION_TTL = 60 * 24 * 3600 * 1000;
 const EMAIL_RE = /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/;
@@ -56,10 +56,10 @@ function sheet(stored, me) {
     });
     const t = throwOff(g);
     return { no: g.no, day: g.day, time: g.time, at: t, division: g.division, teamA: g.teamA, teamB: g.teamB, nameA: teamName(g.teamA), nameB: teamName(g.teamB), final: fin.indexOf(g.no) >= 0, thanks: thanks.indexOf(g.no) >= 0,
-      seats, conflict: me ? conflict(games(), g.no, me.teams || [], g0) : "" };
+      seats, conflict: me ? conflict(games(), g.no, (me.teams || []).concat(me.roster || []), g0) : "" };
   });
   return { ok: true, games: list, open, total: list.length * Object.keys(SEATS).length, lock: lockAt(), locked: Date.now() >= lockAt(), clubTeams: CLUB_TEAMS, seatNames: SEATS,
-    me: me ? { email: me.email, name: me.name, teams: me.teams, trained: !!me.trained, phone: me.phone || "" } : null };
+    me: me ? { email: me.email, name: me.name, teams: me.teams, trained: !!me.trained, phone: me.phone || "", noTeam: !!me.noTeam, roster: (me.roster || []).filter((t) => (me.teams || []).indexOf(t) < 0).map(teamName) } : null };
 }
 // Who changed what and when. Kept apart from the seats, and never a reason to refuse a change.
 async function logIt(st, e) { try { await update(st, "log", (cur) => ({ value: (cur || []).concat({ at: new Date().toISOString(), ...e }).slice(-2000) })); } catch (x) { console.warn("duty log", x && x.message); } }
@@ -72,6 +72,8 @@ export default async (req) => {
   try {
     const s = req.headers.get("authorization") ? await session(req, st) : null;
     const me = s ? await profile(st, s.email) : null;
+    const rosters = me || op === "admin" ? await rostersOf() : {};
+    if (me) me.roster = rosterTeams(rosters, me);
 
     if (op === "sheet" && req.method === "GET") return json(sheet(await seatsOf(st), me));
 
@@ -159,7 +161,7 @@ export default async (req) => {
       }
       const stored = await seatsOf(st), eff = effective(games(), stored), g0 = groupOf(), lead = new Set(leadGames(games())), out = sheet(stored, null);
       out.games.forEach((g) => Object.keys(SEATS).forEach((x) => {
-        const v = eff[g.no + "-" + x], c = v && (v.teams || []).length ? conflict(games(), g.no, v.teams, g0) : "";
+        const v = eff[g.no + "-" + x], all = v && !v.lead ? allTeams(rosters, v) : [], c = all.length ? conflict(games(), g.no, all, g0) : "";
         const twice = v && x === "sk" && eff[g.no + "-tk"] && eff[g.no + "-tk"].name === v.name;
         g.seats[x] = v ? { taken: true, name: v.name, email: v.email || "", phone: v.phone || "", teams: v.teams || [], trained: !!v.trained, lead: !!v.lead, by: v.by || "", at: v.at || "", conflict: twice ? "twice" : c } : { taken: false };
         g.seats[x].pattern = x === LEAD.seat && lead.has(g.no); // Wei's seat in the default pattern
@@ -189,7 +191,9 @@ export default async (req) => {
       if (!/^\S+\s+\S+/.test(name)) return err(400, "name_required", "Enter your first and last name.");
       const phone = normPhone(body.phone);
       if (!phone) return err(400, "phone_required", "Enter your WhatsApp number. It is used only for table duty reminders during the tournament. Outside the US, start with + and the country code.");
-      const p = { email: s.email, name, phone, teams: cleanTeams(body.teams), trained: !!body.trained, at: new Date().toISOString() };
+      const teams = cleanTeams(body.teams);
+      if (!teams.length && body.noTeam !== true) return err(400, "team_required", "Tick your team, or tick that you do not play for or coach a CalHeat team.");
+      const p = { email: s.email, name, phone, teams, noTeam: !teams.length, trained: !!body.trained, at: new Date().toISOString() };
       await st.setJSON("person/" + sha(s.email), p);
       const r1 = await update(st, "people", (cur) => ({ value: (cur || []).indexOf(s.email) >= 0 ? cur : (cur || []).concat(s.email) }));
       if (r1.error) return err(...r1.error);
@@ -197,20 +201,21 @@ export default async (req) => {
       const r2 = await update(st, "seats", (cur) => { const v = { ...(cur || {}) }; Object.keys(v).forEach((k) => { if (v[k].email === s.email) v[k] = { ...v[k], name, teams: p.teams, trained: p.trained }; }); return { value: v }; });
       if (r2.error) return err(...r2.error);
       if (me.name && me.name !== name) await logIt(st, { act: "name", who: name, was: me.name, by: name, email: s.email });
-      return json(sheet(r2.value, p));
+      return json(sheet(r2.value, { ...p, roster: rosterTeams(rosters, p) }));
     }
     if ((op === "take" || op === "release") && req.method === "POST") {
       const no = Number(body && body.no), seat = body && body.seat, g = games().find((x) => x.no === no);
       if (!g || !SEATS[seat]) return err(400, "bad_seat", "Unknown game or seat.");
       if (!me.name) return err(400, "name_required", "Enter your name first.");
       if (op === "take" && !me.phone) return err(400, "phone_required", "Add your WhatsApp number first.");
+      if (op === "take" && !(me.teams || []).length && !me.noTeam) return err(400, "team_required", "Tell us your team first.");
       const k = no + "-" + seat, t = throwOff(g);
       if (t && Date.now() >= t) return err(409, "started", "This game has started.");
       const res = await update(st, "seats", (cur) => {
         const v = { ...(cur || {}) }, eff = effective(games(), v);
         if (op === "take") {
           if (eff[k]) return { error: [409, "taken", eff[k].email === me.email ? "This spot is already yours." : "Someone just took this spot. Pick another one."] };
-          const why = conflict(games(), no, me.teams, groupOf());
+          const why = conflict(games(), no, allTeams(rosters, me), groupOf());
           if (BLOCKED[why]) return { error: [409, why, BLOCKED[why]] };
           const other = eff[no + "-" + (seat === "tk" ? "sk" : "tk")];
           if (other && other.email === me.email) return { error: [409, "both", "You already have the other seat for this game."] };

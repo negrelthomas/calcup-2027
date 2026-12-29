@@ -56,6 +56,22 @@ r = await call("me", { method: "PUT", token: a, body: { name: "Ana <b>Test", pho
 await call("me", { method: "PUT", token: b, body: { name: "Ben Test", phone: "+33 6 12 34 56 78", teams: ["ch-orange"], trained: false } });
 r = await call("take", { body: { no: 1, seat: "tk" } }); t("no spot without sign in", r.s === 401);
 
+// ---------- team answer and submitted rosters ----------
+{ const z = await signIn("zoe@club.org"), P = { name: "Zoe Martin", phone: "415 555 0199", teams: [] }, cf = (j, n) => j.games.find((g) => g.no === n).conflict, RS = (globalThis.__stores["calcup-rosters"] ||= new Map()), put = (id, live) => RS.set("team/" + id, { v: JSON.stringify({ live, pending: null }), e: "x" + id });
+  let q = await call("me", { method: "PUT", token: z, body: P }); t("team answer needed", q.s === 400 && q.j.error === "team_required");
+  q = await call("me", { method: "PUT", token: z, body: { ...P, noTeam: true } }); t("no CalHeat team accepted", q.s === 200 && q.j.me.noTeam && cf(q.j, 1) === "");
+  q = await call("take", { token: z, body: { no: 11, seat: "tk" } }); t("free to take game 11 before the roster", q.s === 200, q.j);
+  put("ch-w", { players: [{ n: 5, first: "Zoé", last: "MARTIN", pos: "LW" }], officials: [] });
+  q = await call("sheet", { token: z }); t("roster found by name, accents and capitals ignored", q.j.me.roster.join() === "Calheat W" && cf(q.j, 17) === "plays" && cf(q.j, 16) === "next", q.j.me);
+  q = await call("take", { token: z, body: { no: 17, seat: "tk" } }); t("roster game refused", q.s === 409 && q.j.error === "plays");
+  q = await call("admin", { headers: adm }); t("spot taken before the roster now shows as a conflict", seat(q.j, 11, "tk").conflict === "plays");
+  put("ch-w", { players: [{ n: 5, first: "Zoe", last: "Martinez" }], officials: [{ role: "A", first: "Z.", last: "M.", email: "Zoe@Club.org" }] });
+  q = await call("sheet", { token: z }); t("official found by email", cf(q.j, 17) === "plays");
+  put("ch-w", { players: [{ n: 5, first: "Zoe", last: "Martinez" }], officials: [] }); put("seattle", { players: [{ n: 9, first: "Zoe", last: "Martin" }], officials: [] });
+  q = await call("sheet", { token: z }); const sg = q.j.games.find((g) => g.teamA === "seattle" || g.teamB === "seattle"); t("a similar name does not match, another club's roster does", cf(q.j, 17) !== "plays" && !!sg && sg.conflict === "plays", q.j.me);
+  RS.set("team/seattle", { v: "{broken", e: "x" }); q = await call("sheet", { token: z }); t("unreadable rosters never stop the page", q.s === 200 && q.j.me.roster.length === 0);
+  RS.clear(); await call("release", { token: z, body: { no: 11, seat: "tk" } }); await call("restore", { headers: adm, body: { no: 11, seat: "tk" } }); const st = globalThis.__stores["calcup-duty"], pe = st.get("people"); pe.v = JSON.stringify(JSON.parse(pe.v).filter((x) => x !== "zoe@club.org")); }
+
 // ---------- game schedule rules ----------
 r = await call("sheet", { token: a }); const c = (n) => r.j.games.find((g) => g.no === n).conflict;
 eq("women's player: own games, next and previous games, playoffs that may be hers", [1, 2, 3, 6, 7, 10, 11, 12, 16, 17, 18, 19, 20, 21, 22, 23, 24].map(c), ["plays", "before", "", "", "", "next", "plays", "before", "next", "plays", "before", "", "nextmaybe", "maybe", "nextmaybe", "maybe", "beforemaybe"]);

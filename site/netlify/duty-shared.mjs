@@ -74,3 +74,12 @@ export function waReminders(list, eff) {
   });
   return out.sort((a, b) => a.due - b.due || a.name.localeCompare(b.name));
 }
+
+// Accepted rosters of the coaches' roster page, by team. Never a reason to stop the page: without them only the team a person ticked counts.
+export async function rostersOf() {
+  try {
+    const rs = getStore({ name: "calcup-rosters", consistency: "strong" }), ids = Object.keys(groupOf());
+    const all = await Promise.all(ids.map((id) => rs.get("team/" + id, { type: "json" })));
+    return Object.fromEntries(ids.map((id, i) => [id, all[i] && all[i].live]).filter((x) => x[1]));
+  } catch (e) { console.warn("duty rosters", e && e.message); return {}; }
+}

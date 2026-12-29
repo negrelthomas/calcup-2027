@@ -1056,6 +1056,7 @@ table.lb tr.me td{background:var(--orange-tint)}
 .dt-prog em{display:block;height:100%;background:var(--green)}
 .dt-right{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--orange);background:var(--orange-tint);border-radius:10px;padding:11px 14px;margin-bottom:14px;font-size:14px}
 .dt-right p{margin:0}.dt-right i{color:var(--orange-dark);font-size:20px;line-height:1.2}
+.dt-right[hidden],.rs-actions[hidden]{display:none}
 .dt-thanks{border-color:#BFE3D6;background:#EEF8F4}.dt-thanks i{color:var(--green)}
 .dt-gift{grid-column:2/-1;justify-self:start;background:#EEF8F4;color:var(--green);border:1px solid #BFE3D6}
 .dt-gifts{margin:8px 0 0;font-size:14px;color:var(--green)}
