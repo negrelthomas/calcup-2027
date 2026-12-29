@@ -26,7 +26,7 @@
   var SECTIONS = [
     { href:"schedule.html",   nav:"Schedule",    tile:"Schedule",     icon:"ti-clock",           primary:true },
     { href:"standings.html",  nav:"Standings",   tile:"Standings",    icon:"ti-friends",         primary:true },
-    { href:"scorers.html",    nav:"Top scorers", tile:"Top scorers",  icon:"ti-run",             primary:true },
+    { href:"scorers.html",    nav:"Top performers", tile:"Top performers",  icon:"ti-run",             primary:true },
     { href:"teams.html",      nav:"Teams",       tile:"Teams",        icon:"ti-users",           primary:true },
     { href:"referees.html",   nav:"The Officials", tile:"The Officials",   icon:"whistle",            primary:true },
     { href:"info.html",       nav:"Info",        tile:"Visitor info", icon:"ti-map-pin",         primary:true },

@@ -60,7 +60,7 @@
       '<div class="card vt-card"><h3><i class="ti ti-trophy"></i> What you vote for</h3>' +
       '<ul class="vt-list"><li><b>MVP Men</b> and <b>MVP Women</b>, Steve Goss Award. Field players only.</li>' +
       '<li><b>MVG Men</b> and <b>MVG Women</b>, Mark Ragatz Award. Goalkeepers only.</li>' +
-      '<li>The <b>Top Scorer</b> award (Joe McVein Award) needs no vote. It comes from the game sheets, see <a href="scorers.html">Top scorers</a>.</li></ul></div>' +
+      '<li>The <b>Top Scorer</b> award (Joe McVein Award) needs no vote. It comes from the game sheets, see <a href="scorers.html">Top performers</a>.</li></ul></div>' +
       '<div class="card vt-card"><h3><i class="ti ti-users"></i> Who votes</h3>' +
       '<ul class="vt-list"><li>The head coach of each team, one ballot per team. A coach of two teams gets two ballots.</li>' +
       '<li>Every referee, individually, one ballot each.</li>' +
