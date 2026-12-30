@@ -48,7 +48,8 @@
         put(C.oyc + r, (o.y || []).map(t).join(" ")); put(C.os2 + r, (o.s2 || []).map(t).join(" ")); put(C.orc + r, t(o.red)); put(C.obc + r, t(o.blue));
       });
     });
-    put("D33", ctx.refs[0]); put("Q33", ctx.refs[1]); put("D35", ctx.table[0]); put("Q35", ctx.table[1]); put("D37", ctx.td);
+    put("D33", ctx.refs[0]); put("Q33", ctx.refs[1]); put("A34", { t: "Technical Officials: timekeeper (left) and scorekeeper (right)" }); // the workbook only says Technical Officials (Thomas, Dec 29)
+    put("D35", ctx.table[0]); put("Q35", ctx.table[1]); put("D37", ctx.td);
     if (!blank && m) {
       var played = m.phase !== "pre";
       if (m.phase !== "pre" && m.phase !== "h1") { put("C4", { t: "A\n" + m.half.A, label: true }); put("E4", { t: "B\n" + m.half.B, label: true }); }
@@ -107,7 +108,7 @@
 
   function signPanel(m, ctx) {
     var names = { R1: ctx.refs[0], R2: ctx.refs[1], OA: (ctx.officials.A || {}).A, OB: (ctx.officials.B || {}).A, TK: ctx.table[0], SK: ctx.table[1], TD: ctx.td };
-    var lab = { R1: "Referee", R2: "Referee", OA: "Off.A " + ctx.nameA, OB: "Off.A " + ctx.nameB, TK: "Technical official", SK: "Technical official", TD: "USATH Technical Delegate/Official" };
+    var lab = { R1: "Referee", R2: "Referee", OA: "Off.A " + ctx.nameA, OB: "Off.A " + ctx.nameB, TK: "Timekeeper", SK: "Scorekeeper", TD: "USATH Technical Delegate/Official" };
     return '<div class="signs noprint">' + ROLE_ORDER.map(function (r) {
       var s = m.signs[r], req = L.SIGN_REQUIRED.indexOf(r) >= 0;
       var state = !s ? (req ? '<span class="badge warn">Required</span>' : '<span class="badge muted">If present</span>') : s.valid ? '<span class="badge ok">Signed ' + esc(clockTime(s.w)) + '</span>' : '<span class="badge bad">Sign again</span>';

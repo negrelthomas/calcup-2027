@@ -148,7 +148,9 @@
     openSheet('<h2>Game ' + esc(meta.no) + ': ' + esc(meta.nameA) + ' v ' + esc(meta.nameB) + '<button data-close>&times;</button></h2>' +
       '<label>Half length (minutes)</label><select id="hl">' + [20, 25, 30].map(function (m) { return '<option' + (m === half ? " selected" : "") + '>' + m + '</option>'; }).join("") + '</select>' +
       '<p class="hint" style="margin-top:8px">Check the two teams and the half length against the score sheet. They can change until the first event is entered.</p>' +
+      '<label>Clock on this device, like the scoreboard</label>' + clockPicker(half) +
       '<button class="btn pri full" id="open">Open game</button><div class="err" id="er2"></div>');
+    bindClockPicker();
     document.getElementById("open").onclick = function () {
       meta.halfLen = Number(document.getElementById("hl").value); ls("live-half", meta.halfLen);
       openGame(meta, game, false);
@@ -205,13 +207,36 @@
 
   /* ---------- events ---------- */
   function clk() { return L.clock(G.meta, G.events, Date.now()); }
+  // How this device shows the time, to match the scoreboard of the gym (Wei, Dec 29). Only the display changes:
+  // entries, game sheet and match center always keep the match time (0:00 to 50:00).
+  var CLOCKS = { match: ["Counts up, 2nd half goes on", "0:00 to "], up: ["Counts up, each half from 0:00", "0:00 to "], down: ["Counts down, each half to 0:00", ""] };
+  function cmode() { var m = ls("live-clock"); return CLOCKS[m] ? m : "match"; }
+  function shown(t, second) {
+    var H = G.meta.halfLen * 60, m = cmode(); if (m === "match") return L.fmt(t);
+    var x = t - (second ? H : 0); return L.fmt(m === "down" ? H - x : x);
+  }
+  function shownClock(c) { return shown(c.now, c.phase === "h2" || c.phase === "end"); }
+  function shownAt(e) { // time of one entry; the half is written when each half has its own time
+    var second = e.t >= G.meta.halfLen * 60 && !(e.type === "phase" && e.p === "ht");
+    return cmode() === "match" ? L.fmt(e.t) : (second ? "H2 " : "H1 ") + shown(e.t, second);
+  }
+  function clockPicker(H) {
+    var ex = { match: "0:00 to " + H + ":00, then " + H + ":00 to " + 2 * H + ":00", up: "0:00 to " + H + ":00, twice", down: H + ":00 to 0:00, twice" };
+    return '<div class="ckm">' + Object.keys(CLOCKS).map(function (k) { return '<button data-ck="' + k + '" class="' + (k === cmode() ? "on" : "") + '"><b>' + CLOCKS[k][0] + '</b><small>' + ex[k] + '</small></button>'; }).join("") + '</div>';
+  }
+  function bindClockPicker(done) {
+    Array.prototype.forEach.call($sheet.querySelectorAll("[data-ck]"), function (b) { b.onclick = function () { ls("live-clock", b.getAttribute("data-ck")); Array.prototype.forEach.call($sheet.querySelectorAll("[data-ck]"), function (x) { x.classList.toggle("on", x === b); }); if (done) done(); }; });
+  }
   // A second tap on the same button within 0.4 s records once (learned in the Coach Space recorder).
   var lastAdd = { k: "", at: 0 };
   function add(e) {
     var key = [e.type, e.team, e.n, e.r, e.k, e.p].join("|");
     if (e.type !== "clock" && key === lastAdd.k && Date.now() - lastAdd.at < 400) return null;
     lastAdd = { k: key, at: Date.now() };
-    e.id = L.uid(); e.w = Date.now(); if (e.t == null) e.t = Math.round(clk().now); e.seq = ++seqLocal;
+    e.id = L.uid(); e.w = Date.now();
+    // an entry made after the 1st half has run out (goal on the buzzer) still belongs to the 1st half
+    if (e.t == null) { var c = clk(); e.t = Math.round(c.now); if (c.phase === "h1" || c.phase === "ht") e.t = Math.min(e.t, G.meta.halfLen * 60 - 1); }
+    e.seq = ++seqLocal;
     G.events.push(e); G.pending.push(e); save(); renderGame(); sync();
     return e;
   }
@@ -271,9 +296,9 @@
     var o = sides(), L1 = o[0], R1 = o[1];
     var head = '<div class="board"><div class="tn"><i style="background:' + colorOf(L1) + '"></i>' + esc(sideName(L1)) + '</div>' +
       '<div class="sc">' + sc[L1] + '<em>:</em>' + sc[R1] + '</div><div class="tn b"><i style="background:' + colorOf(R1) + '"></i>' + esc(sideName(R1)) + '</div></div>' +
-      '<div class="clockrow">' + (play ? '<button class="cbtn" id="cadj">&plusmn;</button>' : '') + '<span class="clk" id="clk">' + L.fmt(c.now) + '</span>' +
+      '<div class="clockrow">' + (play ? '<button class="cbtn" id="cadj">&plusmn;</button>' : '') + '<span class="clk" id="clk">' + shownClock(c) + '</span>' +
       '</div>' +
-      '<div class="phase">Game ' + esc(G.no) + ' · ' + PHASE_TXT[ph] + ' · ' + G.meta.halfLen + ' min halves' + (ph === "pre" ? '' : ' <button class="sides" id="sides">&#8646; Change sides</button>') + '</div><div class="susp" id="susp"></div>';
+      '<div class="phase">Game ' + esc(G.no) + ' · ' + PHASE_TXT[ph] + ' · ' + G.meta.halfLen + ' min halves' + (ph === "pre" ? '' : ' <button class="sides" id="sides">&#8646; Change sides</button>') + '</div><div class="susp" id="susp"></div><div id="alerts" aria-live="polite"></div>';
     var phaseBtn = { pre: ["Start 1st half", "h1", "pri"], h1: ["Half time", "ht", ""], ht: ["Start 2nd half", "h2", "pri"], h2: ["Full time", "end", ""] }[ph];
     var taken = G.taken ? '<div class="card" style="margin:10px;border-color:#9C3B35"><b>' + (G.closed ? 'Tournament games are closed until ' + esc(openDay()) + '.' : G.cleared ? 'An organizer cleared this game.' : G.held ? 'Another device is scoring this game.' : 'Another device took over this game.') + '</b><p class="muted">Nothing entered here is sent any more. ' + (G.held ? 'If this device should score it, open the game again from the list and take over. ' : '') + 'Tap below to go back to the game list.</p><button class="btn ghost full" id="back2">Game list</button></div>' : '';
     function col(side) {
@@ -301,7 +326,7 @@
     var rf = document.getElementById("refs"); if (rf) rf.onclick = sanctionSheet;
     var ca = document.getElementById("cadj"); if (ca) ca.onclick = adjustSheet;
     var sd = document.getElementById("sides"); if (sd) sd.onclick = function () { ls("live-flip-" + G.no, !ls("live-flip-" + G.no)); renderGame(); toast("Sides changed on the screen"); };
-    document.getElementById("back").onclick = function () { G = null; renderPick(); };
+    document.getElementById("back").onclick = function () { G = null; logMode = ""; renderPick(); };
     var b2 = document.getElementById("back2"); if (b2) b2.onclick = function () { G = null; renderPick(); };
     paintFullTime();
     paintSync(); paintLog(); tick();
@@ -343,7 +368,7 @@
             (k !== "" && !off && u["2min"] === 2 && !u.red ? '<small class="w">Next 2 min is the third: red card</small>' : k !== "" && !off && u["2min"] > 2 && !u.red ? '<small class="w">Three suspensions, red card not entered</small>' : '') + '</span><span class="rp">' + pips(u) + '</span></div>';
         }).join("") || '<p class="hint" style="margin:10px 0">No card or suspension.</p>') + '</div>';
     }
-    openSheet('<h2>Cards and 2 min · ' + L.fmt(clk().now) + '<button data-close>&times;</button></h2><div class="rts">' + team("A") + team("B") + '</div><p class="hint" style="margin:10px 0 0">A player who is not listed has no card and no suspension.</p>');
+    openSheet('<h2>Cards and 2 min · ' + shownClock(clk()) + '<button data-close>&times;</button></h2><div class="rts">' + team("A") + team("B") + '</div><p class="hint" style="margin:10px 0 0">A player who is not listed has no card and no suspension.</p>');
   }
   function keeperLabel(side) {
     var k = null; L.active(G.events).forEach(function (e) { if (e.type === "gk" && e.team === side) k = e.n; });
@@ -355,10 +380,31 @@
   function tick() {
     if (!G) return;
     var c = clk(), el = document.getElementById("clk");
-    if (el) { el.textContent = L.fmt(c.now); el.className = "clk" + (!c.running && (c.phase === "h1" || c.phase === "h2") ? " stopped" : "") + (c.running && c.now >= c.halfEnd ? " over" : ""); }
+    if (el) { el.textContent = shownClock(c); el.className = "clk" + (!c.running && (c.phase === "h1" || c.phase === "h2") ? " stopped" : "") + (c.running && c.now >= c.halfEnd ? " over" : ""); }
     if (c.phase === "end") { paintCountdown(); paintGsCountdown(); }
     var su = document.getElementById("susp");
-    if (su) su.textContent = L.suspensions(G.events, c.now).map(function (s) { return sideName(s.team) + " " + (s.kind === "red" ? "short (red " + (s.n == null ? "?" : /^[A-D]$/.test(String(s.n)) ? "Off. " + s.n : "#" + s.n) + ")" : "#" + (s.n == null ? "?" : s.n)) + " " + L.fmt(s.left); }).join("   ");
+    var out = L.suspensions(G.events, c.now);
+    if (su) su.innerHTML = out.map(function (s) { return '<span' + (s.left <= 10 ? ' class="soon"' : '') + '>' + esc(sideName(s.team) + " " + (s.kind === "red" ? "short (red " + (s.n == null ? "?" : /^[A-D]$/.test(String(s.n)) ? "Off. " + s.n : "#" + s.n) + ")" : "#" + (s.n == null ? "?" : s.n)) + " " + L.fmt(s.left)) + '</span>'; }).join("   ");
+    paintAlerts(c, out);
+  }
+  // On screen reminders (Wei, Dec 29). No sound: the audible signals belong to the timekeeper.
+  function paintAlerts(c, out) {
+    var el = document.getElementById("alerts"); if (!el) return;
+    var a = [], play = c.phase === "h1" || c.phase === "h2";
+    // team timeout: 1 minute of real time from the tap, until the clock starts again
+    var last = null; L.active(G.events).forEach(function (e) { if ((e.type === "timeout" || e.type === "phase" || (e.type === "clock" && e.a !== "adjust")) && (!last || e.seq > last.seq)) last = e; });
+    if (play && !c.running && last && last.type === "timeout") {
+      var s = Math.max(0, Math.floor((Date.now() - last.w) / 1000));
+      a.push(['to' + (s >= 60 ? ' over' : s >= 50 ? ' warn' : ''), "Team timeout " + sideName(last.team) + " " + L.fmt(Math.min(s, 60)) + (s >= 60 ? " · Time is up" : s >= 50 ? " · 10 seconds left, timekeeper signals" : "")]);
+    }
+    // a reduction that ended in the last 10 seconds of playing time
+    if (play) L.suspensions(G.events, c.now - 10).forEach(function (x) {
+      if (out.some(function (y) { return y.team === x.team && y.n === x.n && y.kind === x.kind && Math.abs(y.left - (x.left - 10)) < 1; }) || x.left > 10) return;
+      var red = x.kind === "red" || (x.n != null && (sanctions(x.team)[x.n] || {}).red);
+      a.push(["back", red || x.n == null || /^[A-D]$/.test(String(x.n)) ? sideName(x.team) + ": 2 minutes over, one player can come on" : sideName(x.team) + " #" + x.n + ": 2 minutes over, can return"]);
+    });
+    var h = a.map(function (x) { return '<div class="al ' + x[0] + '">' + esc(x[1]) + '</div>'; }).join("");
+    if (el._h !== h) { el._h = h; el.innerHTML = h; }
   }
   setInterval(tick, 250);
 
@@ -379,15 +425,18 @@
   }
 
   function adjustSheet() {
-    var c = clk();
+    var c = clk(), dn = cmode() === "down" ? -1 : 1, H = G.meta.halfLen * 60, second = c.phase === "h2";
     openSheet('<h2>Match the game clock<button data-close>&times;</button></h2><p class="hint">Match the clock to the scoreboard when they drift apart. Events already entered keep their time.</p>' +
       '<div class="zones">' + [-10, -1, 1, 10].map(function (d) { return '<button data-d="' + d + '">' + (d > 0 ? "+" : "") + d + ' s</button>'; }).join("") + '</div>' +
-      '<label>Or set the clock (mm:ss)</label><div class="keypad"><input id="setc" inputmode="numeric" placeholder="' + L.fmt(c.now) + '"><button class="btn" id="setok">Set</button></div>');
-    Array.prototype.forEach.call($sheet.querySelectorAll("[data-d]"), function (b) { b.onclick = function () { add({ type: "clock", a: "adjust", d: Number(b.getAttribute("data-d")) }); toast("Clock " + L.fmt(clk().now)); }; });
+      '<label>Or set the clock (mm:ss)</label><div class="keypad"><input id="setc" inputmode="numeric" placeholder="' + shownClock(c) + '"><button class="btn" id="setok">Set</button></div>' +
+      '<label>Clock on this device, like the scoreboard</label>' + clockPicker(G.meta.halfLen));
+    bindClockPicker(function () { closeSheet(); renderGame(); toast("Clock " + shownClock(clk())); });
+    Array.prototype.forEach.call($sheet.querySelectorAll("[data-d]"), function (b) { b.onclick = function () { add({ type: "clock", a: "adjust", d: dn * Number(b.getAttribute("data-d")) }); toast("Clock " + shownClock(clk())); }; });
     document.getElementById("setok").onclick = function () {
       var v = document.getElementById("setc").value.replace(/[^0-9:]/g, ""), m = v.split(":"), s;
       if (m.length === 2) s = Number(m[0]) * 60 + Number(m[1]); else if (v.length >= 3) s = Number(v.slice(0, -2)) * 60 + Number(v.slice(-2)); else s = NaN;
       if (!(s >= 0)) { toast("Use mm:ss, for example 12:40."); return; }
+      if (cmode() !== "match") { if (s > H) { toast("Each half is " + G.meta.halfLen + " minutes long."); return; } s = (cmode() === "down" ? H - s : s) + (second ? H : 0); }
       add({ type: "clock", a: "adjust", d: s - Math.round(clk().now) }); closeSheet();
     };
   }
@@ -472,7 +521,7 @@
       openSheet('<h2>Team timeout · ' + esc(nm) + '<button data-close>&times;</button></h2><p class="muted">The clock stops. Tap Start clock on the whistle when play restarts.</p><button class="btn pri full" id="ok">Timeout ' + esc(nm) + '</button>');
       document.getElementById("ok").onclick = function () { closeSheet(); add({ type: "timeout", team: side }); };
     } else if (a === "turnover") {
-      openSheet('<h2>Turnover · ' + esc(nm) + '<button data-close>&times;</button></h2><p class="hint">' + esc(nm) + ' lose the ball without a shot: bad pass, catching error, steps, double dribble, offensive foul, passive play. Tap the player who lost it, or Unknown.</p>' + playerGrid(side));
+      openSheet('<h2>Turnover · ' + esc(nm) + '<button data-close>&times;</button></h2><p class="hint">' + esc(nm) + ' lose the ball without a shot: bad pass, catching error, steps, double dribble, offensive foul (charging), entering the goal area, passive play. Tap the player who lost it, or Unknown.</p>' + playerGrid(side));
       bindGrid(function (n) { closeSheet(); add({ type: "turnover", team: side, n: n }); toast("Turnover " + (n == null ? "unknown" : "#" + n)); });
     } else if (a === "gk") {
       openSheet('<h2>Goalkeeper in goal · ' + esc(nm) + '<button data-close>&times;</button></h2><p class="hint">Set it before throw off and after every change, so saves go to the right keeper.</p>' + playerGrid(side, { gkFirst: true }));
@@ -489,7 +538,8 @@
     if (e.type === "turnover") return "Turnover " + who;
     if (e.type === "gk") return "In goal " + who;
     if (e.type === "phase") return { h1: "Throw off", ht: "Half time", h2: "Second half starts", end: "Full time" }[e.p];
-    if (e.type === "clock") return e.a === "adjust" ? "Clock " + (e.d > 0 ? "+" : "") + e.d + " s" : e.a === "stop" ? "Clock stopped" : "Clock started";
+    var ad = cmode() === "down" ? -e.d : e.d;
+    if (e.type === "clock") return e.a === "adjust" ? "Clock " + (ad > 0 ? "+" : "") + ad + " s" : e.a === "stop" ? "Clock stopped" : "Clock started";
     if (e.type === "sign") return "Game sheet signed: " + (L.SIGN_ROLES[e.role] || e.role) + " " + (e.name || "");
     if (e.type === "note") return "Remark: " + e.text;
     return e.type;
@@ -502,24 +552,55 @@
     if (e && !canCorrect()) { bar.innerHTML = ''; bar.style.display = "none"; return; }
     if (!e) { bar.innerHTML = ''; bar.style.display = "none"; return; }
     bar.style.display = "";
-    bar.innerHTML = '<span class="lt">Last</span><span class="lw">' + L.fmt(e.t) + ' · ' + (e.team ? '<i style="background:' + colorOf(e.team) + '"></i>' + esc(sideName(e.team)) + ' · ' : '') + esc(describe(e)) + '</span><button class="lu" id="undo">Undo</button>';
+    bar.innerHTML = '<span class="lt">Last</span><span class="lw">' + shownAt(e) + ' · ' + (e.team ? '<i style="background:' + colorOf(e.team) + '"></i>' + esc(sideName(e.team)) + ' · ' : '') + esc(describe(e)) + '</span><button class="lu" id="undo">Undo</button>';
     document.getElementById("undo").onclick = function () { add({ type: "void", ref: e.id, t: e.t }); toast("Undone: " + describe(e)); };
+  }
+  var logMode = ""; // "" = last 40 entries, "all", or "miss" = without a jersey number
+  var EDITS = { shot: 1, pun: 1, turnover: 1, gk: 1 };
+  function noNumber(e) { return e.n == null && (e.type === "shot" || e.type === "pun" || e.type === "turnover"); }
+  // Correct one entry in place (Wei, Dec 29): same time, same place in the order.
+  function editSheet(id) {
+    var e = L.active(G.events).filter(function (x) { return x.id === id; })[0]; if (!e) return;
+    var v = { n: e.n == null ? null : e.n, r: e.r, z: e.z || null, k: e.k };
+    function opts(name, list) { return '<div class="opts o4">' + list.map(function (x) { return '<button class="opt" data-' + name + '="' + x[0] + '">' + x[1] + '</button>'; }).join("") + '</div>'; }
+    openSheet('<h2>Edit entry · ' + shownAt(e) + '<button data-close>&times;</button></h2><p class="hint"><b>' + esc(sideName(e.team)) + '</b> · ' + esc(describe(e)) + '. Change what is missing or wrong, then Save. The time stays the same.</p>' +
+      (e.type === "shot" ? opts("r", [["goal", "Goal"], ["saved", "Saved"], ["missed", "Off target"], ["blocked", "Blocked"]]) + courtHTML() : e.type === "pun" ? opts("k", [["yellow", "Yellow"], ["2min", "2 min"], ["red", "Red"], ["blue", "Blue"]]) : '') +
+      playerGrid(e.team, { officials: e.type === "pun", gkFirst: e.type === "gk" }) + '<div class="esave"><span id="esel"></span><button class="btn grn" id="esok">Save</button></div>');
+    function paint() {
+      ["r", "z", "k"].forEach(function (f) { Array.prototype.forEach.call($sheet.querySelectorAll("[data-" + f + "]"), function (b) { b.classList.toggle("on", b.getAttribute("data-" + f) === v[f]); }); });
+      Array.prototype.forEach.call($sheet.querySelectorAll("[data-n]"), function (b) { b.classList.toggle("on", b.getAttribute("data-n") === (v.n == null ? "" : String(v.n))); });
+      document.getElementById("esel").textContent = v.n == null ? "Player unknown" : /^[A-D]$/.test(String(v.n)) ? "Official " + v.n : "Player #" + v.n;
+    }
+    ["r", "z", "k"].forEach(function (f) { Array.prototype.forEach.call($sheet.querySelectorAll("[data-" + f + "]"), function (b) { b.onclick = function () { var x = b.getAttribute("data-" + f); v[f] = f === "z" && v.z === x ? null : x; paint(); }; }); });
+    bindGrid(function (n) { v.n = n; paint(); });
+    paint();
+    document.getElementById("esok").onclick = function () {
+      var f = {}; if (v.n !== (e.n == null ? null : e.n)) f.n = v.n;
+      if (e.type === "shot") { if (v.r !== e.r) f.r = v.r; if (v.z !== (e.z || null)) f.z = v.z; }
+      if (e.type === "pun" && v.k !== e.k) f.k = v.k;
+      closeSheet(); if (!Object.keys(f).length) return;
+      add({ type: "edit", ref: e.id, f: f, t: e.t }); toast("Entry updated" + ("r" in f || e.r === "goal" ? " · " + scoreTxt() : ""));
+    };
   }
   function paintLog() {
     paintLast();
     var el = document.getElementById("log"); if (!el || !G) return;
     var pend = {}; G.pending.forEach(function (e) { pend[e.id] = 1; });
-    var list = L.active(G.events).slice().reverse();
-    el.innerHTML = '<h3><span>Log · ' + list.length + ' entries</span><button class="btn ghost" id="exp">Export CSV</button></h3>' +
-      list.slice(0, 40).map(function (e) {
+    var every = L.active(G.events).slice().reverse(), miss = every.filter(noNumber), list = logMode === "miss" ? miss : every, max = logMode ? 1e9 : 40;
+    el.innerHTML = '<h3><span>Log · ' + every.length + ' entries</span><span class="lb">' + (miss.length || logMode === "miss" ? '<button class="btn ghost' + (logMode === "miss" ? " on" : "") + '" id="lmiss">No number · ' + miss.length + '</button>' : '') + '<button class="btn ghost" id="exp">Export CSV</button></span></h3>' +
+      (logMode === "miss" ? '<p class="hint" style="margin:0 4px 8px">' + (miss.length ? 'Entries without a jersey number. Tap Edit to add it; time and order stay the same.' : 'Every entry has a jersey number.') + '</p>' : '') +
+      list.slice(0, max).map(function (e) {
         var side = e.team ? '<i class="tb" style="background:' + colorOf(e.team) + '"></i><b>' + esc(sideName(e.team)) + '</b> ' : '<i class="tb"></i>';
-        return '<div class="ev' + (pend[e.id] ? " pend" : "") + (e.type === "clock" ? " clk-ev" : "") + '"><span class="t">' + L.fmt(e.t) + '</span><span>' + side + esc(describe(e)) + '</span>' +
-          (G.taken || (!canCorrect() && e.type !== "sign" && e.type !== "note") ? '' : '<button class="x" data-del="' + e.id + '">Delete</button>') + '</div>';
-      }).join("") + (list.length > 40 ? '<div class="ev muted">Older entries are on the match center.</div>' : '');
+        return '<div class="ev' + (pend[e.id] ? " pend" : "") + (e.type === "clock" ? " clk-ev" : "") + '"><span class="t">' + shownAt(e) + '</span><span class="d">' + side + esc(describe(e)) + (e.edited ? ' <small>edited</small>' : '') + '</span>' +
+          (G.taken || (!canCorrect() && e.type !== "sign" && e.type !== "note") ? '' : (EDITS[e.type] ? '<button class="e" data-edit="' + e.id + '">Edit</button>' : '') + '<button class="x" data-del="' + e.id + '">Delete</button>') + '</div>';
+      }).join("") + (list.length > max ? '<div class="ev"><button class="btn ghost full" id="lall">Show all ' + list.length + ' entries</button></div>' : '');
+    var lm = document.getElementById("lmiss"); if (lm) lm.onclick = function () { logMode = logMode === "miss" ? "" : "miss"; paintLog(); };
+    var la = document.getElementById("lall"); if (la) la.onclick = function () { logMode = "all"; paintLog(); };
+    Array.prototype.forEach.call(el.querySelectorAll("[data-edit]"), function (b) { b.onclick = function () { editSheet(b.getAttribute("data-edit")); }; });
     Array.prototype.forEach.call(el.querySelectorAll("[data-del]"), function (b) {
       b.onclick = function () {
-        var id = b.getAttribute("data-del"), e = G.events.filter(function (x) { return x.id === id; })[0];
-        openSheet('<h2>Delete this entry?<button data-close>&times;</button></h2><p>' + L.fmt(e.t) + ' · ' + (e.team ? esc(sideName(e.team)) + ' · ' : '') + esc(describe(e)) + '</p><p class="muted">To correct it, delete it and enter it again. The deletion stays in the log.</p><button class="btn red full" id="ok">Delete</button>');
+        var id = b.getAttribute("data-del"), e = L.active(G.events).filter(function (x) { return x.id === id; })[0]; if (!e) return;
+        openSheet('<h2>Delete this entry?<button data-close>&times;</button></h2><p>' + shownAt(e) + ' · ' + (e.team ? esc(sideName(e.team)) + ' · ' : '') + esc(describe(e)) + '</p><p class="muted">Use this for an entry that did not happen. To change the player, the place or the result, use Edit: the time is kept.</p><button class="btn red full" id="ok">Delete</button>');
         document.getElementById("ok").onclick = function () { closeSheet(); add({ type: "void", ref: id, t: e.t }); toast("Deleted"); };
       };
     });
@@ -573,7 +654,7 @@
     var top = '<div class="gs-bar"><span class="t">Game sheet · Game ' + esc(G.no) + '</span><button class="btn-link" id="gsback">Back to scoring</button></div><div class="stripe"></div>';
     var help = '<div class="notice' + (m.status === "signed" ? ' ok' : m.status === "resign" ? ' bad' : '') + '">' + (m.status === "signed" ? '<b>Signed.</b> The sheet is complete. A correction made now asks for new signatures.' :
       m.status === "resign" ? '<b>The score or a punishment changed after signing.</b> The people marked Sign again check the sheet and sign again.' :
-      '<b>Check the sheet with the referees, then each person taps Sign.</b> Both referees and both team officials A are required; the technical officials and the USATH technical delegate sign if present.') +
+      '<b>Check the sheet with the referees, then each person taps Sign.</b> Both referees and both team officials A are required; the timekeeper, the scorekeeper and the USATH technical delegate sign if present.') +
       ' <span id="gscd">' + gsCdText() + '</span></div>';
     var acts = '<div class="btns noprint" style="margin:0 0 12px"><button class="btn other" id="gsnote">Add remark</button><button class="btn secondary" id="gsprint">Print</button></div>';
     $gs.innerHTML = top + '<div class="wrap">' + help + acts + window.GameSheetView.html(m, x.ctx, { mode: "sign" }) + '</div>';
@@ -602,7 +683,7 @@
   }
   function signPad(role, ctx) {
     var names = { R1: ctx.refs[0], R2: ctx.refs[1], OA: ctx.officials.A.A, OB: ctx.officials.B.A, TK: ctx.table[0], SK: ctx.table[1], TD: ctx.td };
-    var title = { R1: "Referee", R2: "Referee", OA: "Off.A " + ctx.nameA, OB: "Off.A " + ctx.nameB, TK: "Technical official", SK: "Technical official", TD: "USATH Technical Delegate/Official" }[role];
+    var title = { R1: "Referee", R2: "Referee", OA: "Off.A " + ctx.nameA, OB: "Off.A " + ctx.nameB, TK: "Timekeeper", SK: "Scorekeeper", TD: "USATH Technical Delegate/Official" }[role];
     var p = padBox('<h2>' + esc(title) + '</h2><label for="sn">Name</label><input id="sn" value="' + esc(names[role] || "") + '" maxlength="60" autocomplete="off">' +
       '<label>Sign with a finger</label><canvas id="sc" width="560" height="180"></canvas>' +
       '<div class="btns"><button class="btn pos" id="sok" disabled>Save signature</button><button class="btn neg" id="sclr">Clear</button><button class="btn-link" id="sx">Cancel</button></div>');

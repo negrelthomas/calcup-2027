@@ -15,7 +15,9 @@
      k     punishment: yellow | 2min | red | blue
      p     phase: h1 | ht | h2 | end
      a     clock action: start | stop | adjust ; d = seconds to add (adjust)
-     ref   id of the event a void cancels
+     ref   id of the event a void cancels, or an edit changes
+     edit  correction of one entry (Wei, Dec 29): ref, and f = the new values of n, r, z or k. The entry keeps
+           its time and its place in the order; the original stays in the log.
      sign  game sheet signature (Dec 23, 2026): role R1 R2 (referees), OA OB (team official A of team A
            and of team B), TK SK (timekeeper, scorekeeper); name; sig = PNG data URL of the signature
      note  remark on the game sheet: text
@@ -29,8 +31,8 @@
   ];
   // BT (breakthrough) is no longer offered at the table (Dec 20) but stays readable for older entries.
   var ZONE_LABEL = { BT: "Breakthrough" }; ZONES.forEach(function (z) { ZONE_LABEL[z.id] = z.label; });
-  var TYPES = { phase: 1, clock: 1, shot: 1, pun: 1, timeout: 1, turnover: 1, gk: 1, void: 1, sign: 1, note: 1 };
-  var SIGN_ROLES = { R1: "Referee", R2: "Referee", OA: "Team official A", OB: "Team official A", TK: "Technical official", SK: "Technical official", TD: "USATH Technical Delegate/Official" };
+  var TYPES = { phase: 1, clock: 1, shot: 1, pun: 1, timeout: 1, turnover: 1, gk: 1, void: 1, edit: 1, sign: 1, note: 1 };
+  var SIGN_ROLES = { R1: "Referee", R2: "Referee", OA: "Team official A", OB: "Team official A", TK: "Timekeeper", SK: "Scorekeeper", TD: "USATH Technical Delegate/Official" };
   var SIGN_REQUIRED = ["R1", "R2", "OA", "OB"];
   var CORRECTION_MS = 5 * 60 * 1000; // corrections at the table close 5 minutes after Full time (Thomas, Dec 23)
   // Real games open for scoring at this time (Thomas, Dec 24): until then only practice games P1 to P3 take
@@ -42,19 +44,28 @@
 
   function other(team) { return team === "A" ? "B" : "A"; }
 
-  /* Active events in game order: voids applied, sorted by game time then arrival. */
-  function active(events) {
-    var gone = {};
+  /* Voids and edits applied: what is left is the game as it should be read. A void can also cancel an edit. */
+  var EDITABLE = { shot: ["n", "r", "z"], pun: ["n", "k"], turnover: ["n"], gk: ["n"] };
+  function resolve(events) {
+    var gone = {}, ed = {};
     (events || []).forEach(function (e) { if (e.type === "void" && e.ref) gone[e.ref] = 1; });
-    return (events || []).filter(function (e) { return e.type !== "void" && !gone[e.id]; })
-      .slice().sort(function (a, b) { return (a.t - b.t) || ((a.seq || 0) - (b.seq || 0)); });
+    (events || []).filter(function (e) { return e.type === "edit" && e.ref && !gone[e.id]; })
+      .sort(function (a, b) { return ((a.seq || 0) - (b.seq || 0)) || (a.w - b.w); })
+      .forEach(function (e) { ed[e.ref] = Object.assign(ed[e.ref] || {}, e.f); });
+    return (events || []).filter(function (e) { return e.type !== "void" && e.type !== "edit" && !gone[e.id]; }).map(function (e) {
+      var f = ed[e.id], keys = EDITABLE[e.type]; if (!f || !keys) return e;
+      var c = Object.assign({}, e); c.edited = true;
+      keys.forEach(function (k) { if (k in f && !(k === "n" && e.type !== "pun" && typeof f.n === "string")) { if (k === "z" && !f.z) delete c.z; else c[k] = f[k]; } });
+      return c;
+    });
+  }
+  /* Active events in game order: voids and edits applied, sorted by game time then arrival. */
+  function active(events) {
+    return resolve(events).sort(function (a, b) { return (a.t - b.t) || ((a.seq || 0) - (b.seq || 0)); });
   }
   /* Same, in arrival order (the clock is rebuilt in the order the taps happened). */
   function activeBySeq(events) {
-    var gone = {};
-    (events || []).forEach(function (e) { if (e.type === "void" && e.ref) gone[e.ref] = 1; });
-    return (events || []).filter(function (e) { return e.type !== "void" && !gone[e.id]; })
-      .slice().sort(function (a, b) { return ((a.seq || 0) - (b.seq || 0)) || (a.w - b.w); });
+    return resolve(events).sort(function (a, b) { return ((a.seq || 0) - (b.seq || 0)) || (a.w - b.w); });
   }
 
   /* Clock and phase. halfLen in minutes. Returns {phase, elapsed (s), running, runStart, halfEnd} */
@@ -223,6 +234,16 @@
     var id = String(e.id || ""); if (!/^[a-z0-9-]{6,40}$/i.test(id)) return null;
     var o = { id: id, type: e.type, t: Math.max(0, Math.min(10800, Math.round(Number(e.t) || 0))), w: Number(e.w) || 0 };
     if (e.type === "void") { if (!/^[a-z0-9-]{6,40}$/i.test(String(e.ref || ""))) return null; o.ref = String(e.ref); return o; }
+    if (e.type === "edit") {
+      if (!/^[a-z0-9-]{6,40}$/i.test(String(e.ref || "")) || !e.f || typeof e.f !== "object") return null;
+      var f = {}, x = e.f.n;
+      if ("n" in e.f) { if (x === null || x === "") f.n = null; else if (/^[A-D]$/.test(String(x))) f.n = String(x); else { x = Number(x); if (!(x >= 0 && x <= 99 && Math.floor(x) === x)) return null; f.n = x; } }
+      if ("r" in e.f) { if (!RESULTS[e.f.r]) return null; f.r = e.f.r; }
+      if ("z" in e.f) { if (e.f.z && !ZONE_LABEL[e.f.z]) return null; f.z = e.f.z || null; }
+      if ("k" in e.f) { if (!PUNS[e.f.k]) return null; f.k = e.f.k; }
+      if (!Object.keys(f).length) return null;
+      o.ref = String(e.ref); o.f = f; return o;
+    }
     if (e.type === "phase") { if (!PHASES[e.p]) return null; o.p = e.p; return o; }
     if (e.type === "sign") {
       if (!SIGN_ROLES[e.role]) return null; o.role = e.role;
@@ -234,7 +255,7 @@
     if (e.type === "note") { var tx = String(e.text == null ? "" : e.text).replace(/[<>]/g, "").trim().slice(0, 400); if (!tx) return null; o.text = tx; return o; }
     if (e.type === "clock") {
       if (["start", "stop", "adjust"].indexOf(e.a) < 0) return null; o.a = e.a;
-      if (e.a === "adjust") o.d = Math.max(-600, Math.min(600, Math.round(Number(e.d) || 0)));
+      if (e.a === "adjust") o.d = Math.max(-1800, Math.min(1800, Math.round(Number(e.d) || 0)));
       return o;
     }
     if (e.team !== "A" && e.team !== "B") return null; o.team = e.team;
@@ -256,6 +277,11 @@
   /* Entries that change what the game sheet records. A signature counts only if none of these came after it. */
   function sheetRelevant(e, byId) {
     if (e.type === "void") { var r = byId[e.ref]; return !!r && sheetRelevant(r, byId); }
+    if (e.type === "edit") { // the place of a shot is not on the sheet, except a 7 metre throw
+      var q = byId[e.ref], ks = Object.keys(e.f || {}); if (!q) return false;
+      if (ks.length === 1 && ks[0] === "z" && e.f.z !== "7M" && q.z !== "7M") return false;
+      return q.type === "shot" || q.type === "pun";
+    }
     return (e.type === "shot" && e.r === "goal") || e.type === "pun" || e.type === "timeout" || e.type === "phase";
   }
 
@@ -265,7 +291,7 @@
     var list = active(events), byId = {};
     (events || []).forEach(function (e) { byId[e.id] = e; });
     var c = clock(meta, events, now), sc = score(events);
-    var out = { score: sc, half: score(events.filter(function (e) { return e.t < H; })), phase: c.phase, clock: c.now, H: H,
+    var out = { score: sc, half: score(list.filter(function (e) { return e.t < H; })), phase: c.phase, clock: c.now, H: H,
       players: { A: {}, B: {} }, officials: { A: {}, B: {} }, timeouts: { A: [], B: [] }, goals: [], unknown: { A: 0, B: 0 }, notes: [], signs: {}, end: null };
     var names = { A: {}, B: {} };
     ["A", "B"].forEach(function (s) { ((roster && roster[s]) || []).forEach(function (p) { names[s][p.n] = p; }); });

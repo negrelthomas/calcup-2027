@@ -60,6 +60,16 @@ a.btn{text-decoration:none}
 .phase .sides{margin-left:6px;padding:3px 8px;background:transparent;border:1px solid var(--line2);border-radius:3px;color:var(--ink);font-family:var(--font);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .act.m7{height:36px;font-weight:700}
 .susp{font-size:11px;font-weight:600;color:#FFB86B;min-height:16px;text-align:center;margin-top:6px;letter-spacing:.04em}
+.susp .soon{color:#0A1420;background:#FFB86B;border-radius:2px;padding:1px 5px}
+.al{margin-top:6px;padding:8px 10px;border-radius:4px;font-size:13px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;background:#1D3046;color:var(--ink)}
+.al.back{background:#15803D;color:#fff}.al.to.warn{background:#F2C200;color:#1A1400}.al.to.over{background:#C62828;color:#fff}
+.ckm{display:grid;gap:6px;margin-bottom:12px}.ckm button{text-align:left;padding:9px 12px;border:1px solid var(--line2);border-radius:3px;background:var(--tile);color:var(--ink);font-family:var(--font)}
+.ckm button b{display:block;font-size:13px}.ckm button small{font-size:11px;color:var(--muted)}.ckm button.on{background:var(--orange);border-color:var(--orange);color:#1E0E00}.ckm button.on small{color:#4A2400}
+.log h3 .lb{display:flex;gap:6px}.log h3 .btn.on{background:var(--orange);border-color:var(--orange);color:#1E0E00}
+.ev .d{flex:1;min-width:0}.ev .d small{color:var(--muted);font-size:11px}
+.ev .e{flex:none;background:transparent;border:1px solid var(--line2);color:var(--ink);border-radius:3px;padding:6px 10px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-family:var(--font)}
+.opts.o4{grid-template-columns:repeat(4,minmax(0,1fr))}.players button.on.on,.keypad .on.on{background:var(--orange);border-color:var(--orange);border-style:solid;color:#1E0E00}.players button.on.on small{color:#4A2400}
+.esave{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:10px 0;background:inherit;font-size:14px;font-weight:700}.esave .btn{min-width:140px}
 .susp:not(:empty):before{content:"2'";font-size:10px;font-weight:800;border:1px solid #FFB86B;padding:1px 3px;border-radius:2px;margin-right:6px}
 /* team columns */
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:12px 8px 4px}
@@ -109,7 +119,7 @@ a.btn{text-decoration:none}
 .log h3{margin:0;padding:10px 4px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
 .log h3 .btn{padding:6px 10px;font-size:11px}
 .ev{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--line);font-size:13px}
-.ev .t{font-variant-numeric:tabular-nums;color:var(--muted);width:50px;flex:none;white-space:nowrap}
+.ev .t{font-variant-numeric:tabular-nums;color:var(--muted);min-width:50px;flex:none;white-space:nowrap}
 .ev .tb{display:inline-block;width:3px;height:14px;margin-right:8px;vertical-align:-2px;background:var(--line2)}
 .ev b{font-weight:600}
 .ev .x{margin-left:auto;flex:none;background:rgba(229,83,75,.1);border:1px solid #9C3B35;color:#FF8A80;border-radius:3px;padding:6px 10px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}

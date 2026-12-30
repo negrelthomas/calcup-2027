@@ -328,5 +328,32 @@ t("no Full time, no signing status", L.sheet({ halfLen: 25 }, [], null, Date.now
   x = await go("reset", "3"); t("a scorer still cannot clear a real game", x.s === 403 && x.j.error === "admin_only", x);
   x = await go("reset", "P4"); t("only slots P1 to P3", x.s === 403, x);
 }
+
+// ---------- edit an entry in place, buzzer goal, reopened sheet (Wei, Dec 29) ----------
+{
+  const L = M.core || (await import("../../site/assets/live-core.js")).default, meta = { halfLen: 25 };
+  let sq = 0; const q = (o) => ({ ...ev(o), seq: ++sq, w: 1000 * sq });
+  const g1 = q({ type: "shot", team: "A", n: null, r: "goal", t: 100 }), g2 = q({ type: "shot", team: "B", n: 4, r: "goal", z: "LW", t: 100 }), g3 = q({ type: "shot", team: "A", n: 9, r: "saved", t: 1600 }), pn = q({ type: "pun", team: "A", n: null, k: "2min", t: 200 });
+  const base = [g1, g2, g3, pn], ed = (ref, f) => q({ type: "edit", ref: ref.id, f, t: ref.t });
+  const e1 = ed(g1, { n: 7, z: "7M" }); let A = L.active(base.concat(e1));
+  t("edit: number and place added, time and order kept", A[0].id === g1.id && A[0].n === 7 && A[0].z === "7M" && A[0].t === 100 && A[1].id === g2.id && A.length === 4, A);
+  t("edit: the goal counts for the player", L.leaders(meta, base.concat(e1)).A.g["7"] === 1 && L.leaders(meta, base.concat(e1)).noShooter.A === 0);
+  t("edit: the original entry is not changed", g1.n === null && !g1.edited);
+  t("edit: result changed, score follows", L.score(base.concat(ed(g3, { r: "goal" }))).A === 2);
+  t("edit: last one wins, place removed", (() => { const x = L.active(base.concat(ed(g2, { n: 5 }), ed(g2, { n: 6, z: null })))[1]; return x.n === 6 && !("z" in x); })());
+  t("edit: a void cancels the edit, another the entry", L.active(base.concat(e1, q({ type: "void", ref: e1.id, t: 100 })))[0].n === null && L.active(base.concat(e1, q({ type: "void", ref: g1.id, t: 100 }))).length === 3);
+  t("edit: an official only on a card", L.active(base.concat(ed(g2, { n: "A" })))[1].n === 4 && L.active(base.concat(ed(pn, { n: "A" }))).find((x) => x.id === pn.id).n === "A");
+  t("edit: half time score on the sheet", (() => { const s = L.sheet(meta, base.concat(ed(g3, { r: "goal" })), { A: [], B: [] }, 0); return s.half.A === 1 && s.score.A === 2; })());
+  t("edit: bad values refused", [{ n: 100 }, { r: "x" }, { z: "Q" }, { k: "pink" }, {}].every((f) => L.clean({ id: "abcdef1", type: "edit", ref: g1.id, f }) === null) && L.clean({ id: "abcdef1", type: "edit", ref: g1.id, f: { n: "12", junk: 1 } }).f.n === 12);
+  const signs = ["R1", "R2", "OA", "OB"].map((role) => q({ type: "sign", role, name: "T", sig: "x", t: 3000 })), start = q({ type: "phase", p: "h1", t: 0 }), end = q({ type: "phase", p: "end", t: 3000 });
+  const full = [start, ...base, end, ...signs.map((s) => ({ ...s, w: 1e6 }))], late = (f, ref = g2) => ({ ...ed(ref, f), w: 2e6 });
+  const st = (l) => L.sheet(meta, l, { A: [], B: [] }, 0).status;
+  t("signed sheet: a new shooter asks for new signatures, a new place does not", st(full) === "signed" && st(full.concat(late({ n: 5 }))) === "resign" && st(full.concat(late({ z: "RW" }))) === "signed" && st(full.concat(late({ z: "7M" }))) === "resign", [st(full), st(full.concat(late({ n: 5 })))]);
+  t("long clock correction accepted", L.clean({ id: "abcdef1", type: "clock", a: "adjust", d: 1200 }).d === 1200);
+  // through the server
+  await open("P2", { teamA: "seattle", teamB: "ch-orange", halfLen: 25 }); const s1 = ev({ type: "shot", team: "A", n: null, r: "goal", t: 50 });
+  await push("P2", [ev({ type: "phase", p: "h1", t: 0 }), s1]); const rr = await push("P2", [ev({ type: "edit", ref: s1.id, f: { n: 10 }, t: 50 })]);
+  const got = await call("game&no=P2"); t("server stores the edit", rr.j.accepted.length === 1 && L.active(got.j.events).some((x) => x.id === s1.id && x.n === 10), got.j);
+}
 console.log(pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

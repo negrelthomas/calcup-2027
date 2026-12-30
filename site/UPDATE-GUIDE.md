@@ -50,6 +50,11 @@ Other things you can just say:
 - Test of the full path before the tournament: Netlify variable LIVE_TEST_GAME = one game number opens that game for an organizer only. Remove it after the test.
 - Backup paper sheets: gamesheet.html, buttons Print Fri, Print Sat, Print Sun, then Print at the top right (Letter, portrait, one page per game).
 - Shots: tap the place on the half court (goal at the top, left and right as the attackers see it), then the shooter. Cards are shown in their full color. Timeout is green like the team's green card, and turns plain once the three are used.
+- Clock display: up to 50:00, up per half, or down per half, chosen on each device when opening a game or with the ± button. Entries, game sheet and match center always keep the match time.
+- Edit an entry: Edit on its line in the log changes the player, the place, the result or the card; time and order stay. The "No number" button lists entries without a jersey number. A change of a goal or a card after signing asks for new signatures.
+- Fast break is a quick attack after winning the ball. A goal from a quick throw off is entered like any goal, with the place of the shot.
+- On the game sheet the timekeeper signs on the left and the scorekeeper on the right, each under their own name in the signature list.
+- On screen reminders, without sound: one minute count of a team timeout (marked at 50 seconds) and the end of a 2 minute suspension.
 - Cards and 2 min: the button under the clock lists every player and official with a card or a suspension, for both teams, in one tap. It turns white when the clock is stopped, for the referees. A player with two suspensions is marked, because the third means a red card. The player tiles of the card buttons show the same marks. The app never enters the red card by itself.
 - Tutorial for the table crews: https://youtu.be/CsHMnPkzSvs (unlisted, SF CalHeat Team Handball channel, chapters in its description). Film it again when the app screens change; a new upload gets a new link, so change `VIDEO_URL`. The first video, `assets/video/CalCup_2027_Live_scoring.mp4`, is no longer linked.
 
