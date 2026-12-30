@@ -2117,7 +2117,7 @@ window.CALCUP = {
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Ezekiel McClintock / Tora Johnsen",
+      "refs": "Halina Lehto / Azadeh Ahmadi",
       "table": [
         "",
         "Wei Wang"
@@ -2137,7 +2137,7 @@ window.CALCUP = {
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Halina Lehto / Azadeh Ahmadi",
+      "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [],
       "jA": "Blue",
       "jB": "TBD"
@@ -2194,7 +2194,7 @@ window.CALCUP = {
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Ezekiel McClintock / Tora Johnsen",
+      "refs": "Halina Lehto / Azadeh Ahmadi",
       "table": [
         "",
         "Wei Wang"
@@ -2214,7 +2214,7 @@ window.CALCUP = {
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Halina Lehto / Azadeh Ahmadi",
+      "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [],
       "jA": "Blue",
       "jB": "Green"
@@ -2271,7 +2271,7 @@ window.CALCUP = {
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Ezekiel McClintock / Tora Johnsen",
+      "refs": "Halina Lehto / Azadeh Ahmadi",
       "table": [
         "",
         "Wei Wang"
@@ -2291,7 +2291,7 @@ window.CALCUP = {
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Halina Lehto / Azadeh Ahmadi",
+      "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [],
       "jA": "Blue",
       "jB": "TBD"
@@ -2308,7 +2308,7 @@ window.CALCUP = {
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Ezekiel McClintock / Tora Johnsen",
+      "refs": "Halina Lehto / Azadeh Ahmadi",
       "table": [
         "",
         "Wei Wang"
@@ -2348,7 +2348,7 @@ window.CALCUP = {
       "scoreA": null,
       "scoreB": null,
       "status": "upcoming",
-      "refs": "Halina Lehto / Azadeh Ahmadi",
+      "refs": "Ezekiel McClintock / Tora Johnsen",
       "table": [
         "",
         "Wei Wang"
